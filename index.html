@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My assistant</title>
+<meta name="claude:search" content="A personal assistant dashboard for goals, tasks and deadlines, with Three.js 3D graphics: floating orbs for open tasks and a rotatable 3D bar chart. You add tasks, mark each as very important, important, slightly important or not important, tick them off or skip them, and answer a daily progress check-in. An AI assistant reminds you of deadlines, reacts to skipped tasks, and writes a growth analysis beside a bar chart of your progress. You can also chat with the robot, telling it what you finished, and confirm the updates it suggests. A big, cute 3D robot called Pip walks and flies around the page, goes wherever you click, talks like a caring friend, makes the changes itself and talks in a speech bubble beside its head. Like a to-do list, habit tracker and productivity coach in one.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8f0f8);--mute:light-dark(#566479,#9fb0c4);
+--sky:light-dark(#4fb3e8,#13406a);--skyink:light-dark(#0b2540,#eaf5fd);--panel:light-dark(#f2f7fb,#11223a);--line:light-dark(#dbe5ee,#223650);
+--acc:#ff7a1a;--p0:#ff7a1a;--p1:light-dark(#1f5fa8,#5aa0ea);--p2:light-dark(#4fb3e8,#3d8fc0);--p3:light-dark(#b8c4d0,#4a5a6e);--good:light-dark(#137a4a,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,48px);font-weight:700}
+h2{font-size:24px;font-weight:600;margin-bottom:14px}
+h3{font-size:18px;font-weight:600}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-weight:500}
+button.pri{background:var(--acc);border-color:var(--acc);color:#1a0d00;font-weight:600}
+button.ghost{background:transparent;border-color:transparent;color:var(--mute)}
+button:hover{filter:brightness(.97)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px}
+textarea{resize:vertical;width:100%}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.band{background:var(--sky);color:var(--skyink);padding:28px 0 32px}
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
+.date{font-weight:500;opacity:.85}
+.finding{font-size:19px;margin:12px 0 20px;max-width:34em}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.fig b{display:block;font:700 34px/1 Outfit,sans-serif}
+.fig span{font-size:14px;opacity:.85}
+.fig.hot b{color:light-dark(#b34700,#ffb27a)}
+.bot{background:var(--bg);color:var(--ink);border-radius:18px;padding:20px;box-shadow:0 10px 30px rgba(8,30,60,.18)}
+.bot .who{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--acc);display:grid;place-items:center;flex:none}
+.say{font-size:16px;white-space:pre-wrap;margin:0 0 12px}
+.say.wait{color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.range{display:flex;gap:12px;align-items:center;margin:8px 0}
+.range input{flex:1;padding:0;accent-color:var(--acc)}
+.range output{font:600 22px Outfit,sans-serif;width:3.2em;text-align:end}
+main section{padding:34px 0;border-bottom:1px solid var(--line)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px}
+form.add{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:12px}
+form.add .wide{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap}
+form.add .wide select{flex:1}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.chip{min-height:36px;border-radius:99px;padding:0 12px;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+ul{list-style:none;margin:0;padding:0}
+.task{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.task .t{font-weight:500}
+.task .m{font-size:13px;color:var(--mute)}
+.task .m .late{color:var(--acc);font-weight:600}
+.task.done .t{text-decoration:line-through;color:var(--mute)}
+.task.skipped .t{color:var(--mute)}
+.check{width:44px;height:44px;border-radius:50%;padding:0;display:grid;place-items:center;font-size:18px}
+.task.done .check{background:var(--good);border-color:var(--good);color:#fff}
+.acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.acts select{min-height:36px;font-size:14px;padding:4px 8px;border-width:2px}
+.acts button{min-height:36px;font-size:14px;padding:0 10px}
+.pdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px;vertical-align:middle}
+.empty{color:var(--mute);padding:14px 0}
+.panel{background:var(--panel);border-radius:16px;padding:18px;margin-bottom:18px}
+.rem{padding:10px 0;border-bottom:1px solid var(--line)}
+.rem:last-child{border:0}
+.rem .k{font-size:13px;font-weight:600}
+.rem .k.late{color:var(--acc)}
+.rem .row{margin-top:6px}
+.rem button{min-height:36px;font-size:14px}
+.goal{padding:10px 0}
+.goal .bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:6px}
+.goal .bar i{display:block;height:100%;background:var(--acc)}
+.chartbar{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.chart{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;height:240px;align-items:end;border-bottom:2px solid var(--ink);padding-top:22px}
+.col{display:flex;flex-direction:column-reverse;height:100%;position:relative}
+.col .seg{width:100%;border-radius:0}
+.col .seg:last-child{border-radius:5px 5px 0 0}
+.col .v{position:absolute;left:0;right:0;text-align:center;font-size:13px;font-weight:600}
+.col.today .seg{outline:2px solid var(--ink)}
+.labels{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;font-size:13px;color:var(--mute);text-align:center;margin-top:6px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-top:12px}
+.growth{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:32px;align-items:start}
+.verdict{font:700 clamp(30px,4vw,44px)/1.05 Outfit,sans-serif;margin:6px 0 10px}
+.verdict.up{color:var(--good)}.verdict.down{color:var(--acc)}
+.cmp{margin:16px 0}
+.cmp div{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.cmp i{display:block;height:14px;border-radius:7px;background:var(--p1)}
+.cmp div:first-child i{background:var(--acc)}
+.ai{white-space:pre-wrap;background:var(--panel);border-radius:16px;padding:18px;min-height:80px}
+.hist li{padding:10px 0;border-bottom:1px solid var(--line)}
+.hist .d{font-weight:600}
+.hist .r{font-size:14px;color:var(--mute);white-space:pre-wrap}
+.toast{position:fixed;inset:auto 16px 16px auto;max-width:min(420px,calc(100vw - 32px));background:var(--ink);color:var(--bg);border-radius:16px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.3);z-index:9}
+.toast .say{color:inherit}
+.toast button{background:transparent;color:inherit;border-color:currentColor}
+.toast button.pri{background:var(--acc);color:#1a0d00;border-color:var(--acc)}
+.note{font-size:13px;color:var(--mute)}
+footer{padding:28px 0 40px}
+.band{position:relative;overflow:hidden;isolation:isolate}
+#bg3d{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;opacity:.9}
+#chart3d{position:relative;height:360px;cursor:grab;touch-action:pan-y;border-radius:18px;background:radial-gradient(ellipse at 50% 30%,var(--panel),transparent 75%);overflow:hidden}
+#chart3d:active{cursor:grabbing}
+#chart3d canvas{display:block;width:100%;height:100%}
+.lbl{position:absolute;left:0;top:0;transform:translate(-50%,-100%);font-size:13px;font-weight:600;pointer-events:none;white-space:nowrap;will-change:transform}
+.lbl.d{transform:translate(-50%,0);font-weight:500;color:var(--mute);font-size:12px}
+.lbl.d.now{color:var(--ink);font-weight:700}
+.tip{position:absolute;left:0;top:0;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 12px;font-size:13px;white-space:pre-line;pointer-events:none;transform:translate(-50%,calc(-100% - 12px));z-index:2;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.hint{font-size:13px;color:var(--mute);margin-top:8px}
+.meet{display:grid;grid-template-columns:330px minmax(0,1fr);gap:8px;align-items:center;margin:8px 0 0}
+.robot{height:390px;position:relative;cursor:pointer}
+.robot::before{content:"";position:absolute;inset:10% 5% 0;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.35),transparent);pointer-events:none}
+.robot::after{content:"";position:absolute;left:18%;right:18%;bottom:2px;height:16px;border-radius:50%;background:radial-gradient(closest-side,var(--acc),transparent);opacity:.35}
+#botfly{position:fixed;left:0;top:0;width:330px;height:390px;z-index:30;pointer-events:none;will-change:transform;transform:translate(110vw,-200px)}
+#botfly canvas,#botfly svg{display:block;width:100%;height:100%}
+.fbub{position:fixed;left:0;top:0;z-index:31;width:max-content;max-width:min(310px,calc(100vw - 24px));will-change:transform}
+.fbin{background:var(--ink);color:var(--bg);border-radius:16px;padding:12px 14px;box-shadow:0 12px 36px rgba(0,0,0,.3)}
+.fbub .say{margin:0;font-size:15px;color:inherit}
+.fbub .say.wait{opacity:.7}
+.fbub .row{margin-top:10px;gap:8px}
+.fbub button{min-height:38px;font-size:14px;background:transparent;color:inherit;border-color:currentColor}
+.fbub button.pri{background:var(--acc);border-color:var(--acc);color:#1a0d00}
+.fbub::before{content:"";position:absolute;top:24px;border:9px solid transparent;z-index:1}
+.fbub.r::before{left:-9px;border-right-color:var(--ink);border-left:0}
+.fbub.l::before{right:-9px;border-left-color:var(--ink);border-right:0}
+.fbub.r .fbin{transform-origin:0 30px}.fbub.l .fbin{transform-origin:100% 30px}
+@media(prefers-reduced-motion:no-preference){.fbin.in{animation:pop .45s cubic-bezier(.2,1.5,.4,1)}}
+.zap{animation:zap 1.1s ease-out}
+.figs{margin-top:22px}
+.opts p:not(:first-child){margin-top:12px}
+.ripple{position:fixed;width:40px;height:40px;margin:-20px 0 0 -20px;border:3px solid var(--acc);border-radius:50%;pointer-events:none;z-index:29;animation:rip .65s ease-out forwards}
+@keyframes rip{from{transform:scale(.3);opacity:1}to{transform:scale(1.7);opacity:0}}
+@keyframes zap{0%{box-shadow:0 0 0 0 rgba(255,122,26,.75);background-color:rgba(255,122,26,.2)}100%{box-shadow:0 0 0 16px rgba(255,122,26,0)}}
+@media(max-width:520px){#botfly{width:180px;height:215px}}
+.bubble{transition:opacity .25s;position:relative;background:var(--bg);color:var(--ink);border-radius:20px;padding:16px 18px;transform-origin:0 24px;box-shadow:0 12px 30px rgba(8,30,60,.2);font-size:17px}
+.bubble::before{content:"";position:absolute;left:-12px;top:28px;border:12px solid transparent;border-right-color:var(--bg);border-left:0}
+.bubble .say{margin:6px 0 0}
+@media(prefers-reduced-motion:no-preference){#botfly svg{animation:bob 2.6s ease-in-out infinite}.bubble.pop{animation:pop .5s cubic-bezier(.2,1.5,.4,1)}}
+.chat{display:flex;gap:8px}
+.chat input{flex:1}
+.log{max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:10px;padding:2px}
+.msg{max-width:85%;padding:8px 12px;border-radius:14px;font-size:14px;white-space:pre-wrap}
+.msg.me{align-self:flex-end;background:var(--acc);color:#1a0d00;border-bottom-right-radius:4px}
+.msg.bot{align-self:flex-start;background:var(--panel);border-bottom-left-radius:4px}
+.opts{border:2px solid var(--acc);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.opts p{margin:0 0 6px;font-weight:600}
+.opt{display:flex;gap:10px;align-items:center;min-height:40px;font-size:15px;cursor:pointer}
+.opt input{width:20px;height:20px;min-height:0;accent-color:var(--acc);flex:none}
+.opt small{color:var(--mute)}
+.opts .row{margin-top:8px}
+@keyframes bob{50%{transform:translateY(-7px)}}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+@media(max-width:520px){.meet{grid-template-columns:170px minmax(0,1fr);gap:6px}.robot{height:215px}.bubble{font-size:15px;padding:12px 14px}}
+@media(max-width:860px){.top,.grid2,.growth{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}form.add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}form.add input[name=title],form.add #ftitle{grid-column:1/-1}}
+@media(max-width:520px){.task{grid-template-columns:auto minmax(0,1fr)}.acts{grid-column:1/-1;justify-content:flex-start}.chart .v{font-size:11px}.labels{font-size:11px}}
+@media(prefers-reduced-motion:no-preference){.goal .bar i,.col .seg,.cmp i{transition:height .3s,width .3s}}
+</style>
+</head>
+<body>
+<header class="band">
+ <canvas id="bg3d" aria-hidden="true"></canvas>
+ <div class="wrap top">
+  <div>
+   <div class="date" id="today"></div>
+   <h1 id="headline">Your day at a glance</h1>
+   <p class="finding" id="finding">Add a task or two and I'll start keeping track.</p>
+   <div class="meet">
+    <div class="robot" id="robot" aria-hidden="true"></div>
+    <div class="bubble" id="bubble"><h3>Pip</h3><p class="say" id="botSay">Hi! How much progress did you make today?</p></div>
+   </div>
+  </div>
+  <div class="bot" aria-live="polite">
+   <h3 style="margin-bottom:10px">Talk to Pip</h3>
+   <div class="log" id="log" hidden aria-label="Conversation"></div>
+   <div class="opts" id="opts" hidden></div>
+   <form class="chat" id="chatForm">
+    <input id="chatIn" autocomplete="off" placeholder="Tell Pip about your day…" aria-label="Talk to Pip">
+    <button class="pri" type="submit">Send</button>
+   </form>
+   <p class="note" style="margin:6px 0 14px">Talk to Pip like a friend: “went to the gym today”, “skipped reading”, “I’m so tired”, “what’s due?”. Click anywhere on the page and Pip walks there; click Pip’s pad to bring Pip home.</p>
+   <form id="checkin">
+    <label for="cProg">Today's progress</label>
+    <div class="range"><input type="range" id="cProg" min="0" max="100" step="5" value="50"><output id="cOut">50%</output></div>
+    <label for="cNote" class="note">What did you get done, or what got in the way?</label>
+    <textarea id="cNote" rows="2" placeholder="Finished chapter 3, skipped the gym"></textarea>
+    <div class="row" style="margin-top:10px"><button class="pri" type="submit">Send check-in</button></div>
+   </form>
+   <div id="checked" hidden class="row"><button type="button" id="reCheck">Update today's check-in</button></div>
+  </div>
+ </div>
+ <div class="wrap">
+  <div class="figs">
+    <div class="fig"><b id="fOpen">0</b><span>Open tasks</span></div>
+    <div class="fig hot"><b id="fImp">0</b><span>Important, open</span></div>
+    <div class="fig"><b id="fDue">0</b><span>Due in 3 days</span></div>
+    <div class="fig"><b id="fDone">0</b><span>Done this week</span></div>
+   </div>
+ </div>
+</header>
+
+<main class="wrap">
+ <section class="grid2" id="tasks">
+  <div>
+   <h2>Tasks and goals</h2>
+   <form class="add" id="addForm">
+    <input id="ftitle" name="title" required placeholder="Add a task, e.g. Submit internship form" aria-label="Task">
+    <select id="fprio" aria-label="Importance">
+     <option value="0">Very important</option><option value="1" selected>Important</option><option value="2">Slightly important</option><option value="3">Not important</option>
+    </select>
+    <input id="fdue" type="date" aria-label="Deadline">
+    <div class="wide">
+     <select id="fgoal" aria-label="Goal"><option value="">No goal</option></select>
+     <select id="frep" aria-label="Repeat"><option value="">Once</option><option value="daily">Every day</option><option value="weekdays">Weekdays</option><option value="weekly">Every week</option></select>
+     <button class="pri" type="submit">Add task</button>
+     <button type="button" id="newGoalBtn">New goal</button>
+    </div>
+   </form>
+   <form id="goalForm" class="row" hidden style="margin-bottom:12px">
+    <input id="gtitle" placeholder="Goal, e.g. Get fit by March" style="flex:1" aria-label="Goal name">
+    <input id="gdue" type="date" aria-label="Goal deadline">
+    <button class="pri" type="submit">Save goal</button>
+   </form>
+   <div class="filters" role="group" aria-label="Show">
+    <button type="button" class="chip" data-f="open" aria-pressed="true">Open</button>
+    <button type="button" class="chip" data-f="0" aria-pressed="false">Very important</button>
+    <button type="button" class="chip" data-f="1" aria-pressed="false">Important</button>
+    <button type="button" class="chip" data-f="2" aria-pressed="false">Slightly</button>
+    <button type="button" class="chip" data-f="3" aria-pressed="false">Not important</button>
+    <button type="button" class="chip" data-f="done" aria-pressed="false">Done and skipped</button>
+   </div>
+   <ul id="list"></ul>
+   <div id="emptyBox" class="empty" hidden>
+    <p>No tasks yet. Add your first one above, or <button type="button" id="sampleBtn">load sample tasks</button> to see how it works.</p>
+   </div>
+  </div>
+  <aside>
+   <div class="panel">
+    <h3 style="margin-bottom:6px">Reminders</h3>
+    <div id="rems"></div>
+   </div>
+   <div class="panel">
+    <h3 style="margin-bottom:6px">Goals</h3>
+    <div id="goals"></div>
+   </div>
+  </aside>
+ </section>
+
+ <section id="progress">
+  <div class="chartbar">
+   <h2 style="margin:0">Progress</h2>
+   <div class="row">
+    <div class="filters" role="group" aria-label="Measure" style="margin:0">
+     <button type="button" class="chip" data-m="tasks" aria-pressed="true">Tasks done</button>
+     <button type="button" class="chip" data-m="self" aria-pressed="false">My check-ins</button>
+    </div>
+    <div class="filters" role="group" aria-label="Range" style="margin:0">
+     <button type="button" class="chip" data-r="day" aria-pressed="true">14 days</button>
+     <button type="button" class="chip" data-r="week" aria-pressed="false">8 weeks</button>
+    </div>
+   </div>
+  </div>
+  <div id="chart3d" hidden role="img" aria-label="3D bar chart of progress"><div class="tip" id="tip" hidden></div></div>
+  <div class="chart" id="chart" role="img" aria-label="Bar chart of progress"></div>
+  <div class="labels" id="labels"></div>
+  <div class="legend" id="legend"></div>
+  <p class="hint" id="hint" hidden>Drag sideways to rotate, hover a bar for details, double-click to reset.</p>
+ </section>
+
+ <section id="growth" class="growth">
+  <div>
+   <h2>Growth analysis</h2>
+   <div class="verdict" id="verdict">Not enough data yet</div>
+   <p id="verdictWhy" class="note">Points: very important 4, important 3, slightly 2, not important 1.</p>
+   <div class="cmp" id="cmp"></div>
+  </div>
+  <div>
+   <div class="row" style="justify-content:space-between;margin-bottom:10px"><h3>What your assistant thinks</h3><button type="button" id="analyzeBtn" class="pri">Analyze my growth</button></div>
+   <div class="ai" id="aiOut">Press "Analyze my growth" for a written review of the last two weeks: what's improving, what's slipping, and one thing to focus on next.</div>
+  </div>
+ </section>
+
+ <section id="history">
+  <h2>Check-in history</h2>
+  <ul class="hist" id="hist"></ul>
+ </section>
+</main>
+<footer class="wrap note" id="store">Saving…</footer>
+
+<div id="botfly" aria-hidden="true"><svg viewBox="0 0 120 150" width="100%" height="100%"><ellipse cx="60" cy="142" rx="30" ry="5" fill="#000" opacity=".12"/><line x1="60" y1="14" x2="60" y2="30" stroke="#10223a" stroke-width="4"/><circle cx="60" cy="11" r="7" fill="#ff7a1a"/><rect x="16" y="28" width="88" height="66" rx="30" fill="#e8f1f9" stroke="#c7d6e4" stroke-width="2"/><rect x="28" y="40" width="64" height="40" rx="18" fill="#10223a"/><ellipse cx="47" cy="58" rx="6" ry="8" fill="#7fe3ff"/><ellipse cx="73" cy="58" rx="6" ry="8" fill="#7fe3ff"/><path d="M52 70q8 7 16 0" stroke="#7fe3ff" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="30" y="96" width="60" height="44" rx="22" fill="#e8f1f9" stroke="#c7d6e4" stroke-width="2"/><circle cx="60" cy="116" r="8" fill="#ff7a1a"/></svg></div>
+<div class="fbub" id="flyBubble" hidden role="status" aria-live="polite"><div class="fbin"><p class="say" id="fbSay"></p><div class="row" id="fbActs"></div></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const P=[{n:'Very important',w:4,c:'var(--p0)'},{n:'Important',w:3,c:'var(--p1)'},{n:'Slightly important',w:2,c:'var(--p2)'},{n:'Not important',w:1,c:'var(--p3)'}];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const today=()=>ymd(new Date());
+const diff=(a,b)=>Math.round((parse(a)-parse(b))/864e5);
+const nice=s=>parse(s).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+const S={tasks:{},goals:{},checks:{},filter:'open',metric:'tasks',range:'day'};
+let store=null,sample=null;
+
+/* ---------- storage: db (private per person) with a browser fallback ---------- */
+const local={
+ load(){try{const d=JSON.parse(localStorage.getItem('myassistant')||'{}');for(const k of['tasks','goals','checks'])S[k]=d[k]||{}}catch(e){}},
+ save(){try{localStorage.setItem('myassistant',JSON.stringify({tasks:S.tasks,goals:S.goals,checks:S.checks}))}catch(e){}}
+};
+const put=(kind,obj)=>{S[kind][obj.id]=obj;render();if(store)store.collection(base+kind).doc(obj.id).set(obj).catch(err);else local.save()};
+const del=(kind,id)=>{delete S[kind][id];render();if(store)store.collection(base+kind).doc(id).delete().catch(err);else local.save()};
+const err=e=>{$('store').textContent='Could not save that change: '+(e?.message||e)};
+let base='';
+
+/* ---------- derived ---------- */
+const tasks=()=>Object.values(S.tasks);
+const openT=()=>tasks().filter(t=>t.status==='open');
+const pts=t=>P[t.prio].w;
+function dayScore(d){return tasks().filter(t=>t.status==='done'&&t.doneOn===d)}
+function sumRange(from,to){let s=0,n=0;tasks().forEach(t=>{if(t.status==='done'&&t.doneOn>=from&&t.doneOn<=to){s+=pts(t);n++}});return{s,n}}
+function avgCheck(from,to){const v=Object.values(S.checks).filter(c=>c.id>=from&&c.id<=to);return v.length?Math.round(v.reduce((a,c)=>a+c.progress,0)/v.length):null}
+function growth(){
+ const t=today(),a=sumRange(addDays(t,-6),t),b=sumRange(addDays(t,-13),addDays(t,-7));
+ const ca=avgCheck(addDays(t,-6),t),cb=avgCheck(addDays(t,-13),addDays(t,-7));
+ const missed=openT().filter(x=>x.due&&x.due<t&&x.prio<2).length;
+ let v='Not enough data yet',cls='';
+ if(a.n||b.n||ca!=null){
+  const ch=b.s?(a.s-b.s)/b.s:(a.s?1:0);
+  if(ch>=.1&&missed<3){v='You are growing';cls='up'}
+  else if(ch<=-.1||missed>=3){v='You are slipping';cls='down'}
+  else v='You are holding steady';
+ }
+ return{a,b,ca,cb,missed,v,cls};
+}
+
+/* ---------- render ---------- */
+function render(){
+ const t=today(),open=openT(),g=growth();
+ $('today').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+ $('fOpen').textContent=open.length;
+ $('fImp').textContent=open.filter(x=>x.prio<2).length;
+ $('fDue').textContent=open.filter(x=>x.due&&diff(x.due,t)>=0&&diff(x.due,t)<=3).length;
+ $('fDone').textContent=g.a.n;
+ const late=open.filter(x=>x.due&&x.due<t&&x.prio<2);
+ const dueToday=open.filter(x=>x.due===t);
+ $('headline').textContent=!tasks().length?'Your day at a glance':late.length?`${late.length} important task${late.length>1?'s':''} slipped`:dueToday.length?`${dueToday.length} due today`:g.cls==='up'?'You are on a roll':'You are on track';
+ $('finding').textContent=!tasks().length?"Add a task or two and I'll start keeping track.":
+  `${g.a.n} task${g.a.n===1?'':'s'} done in the last 7 days (${g.a.s} points), against ${g.b.n} the week before. `+(late.length?`Start with “${late[0].title}”.`:dueToday.length?`Next up: “${dueToday[0].title}”.`:'Nothing important is overdue.');
+ BG?.sync(open);renderGoalsSelect();renderList();renderRems();renderGoals();renderChart();renderGrowth(g);renderHist();renderCheckin();
+}
+function renderGoalsSelect(){
+ const sel=$('fgoal'),cur=sel.value;
+ sel.innerHTML='<option value="">No goal</option>'+Object.values(S.goals).map(g=>`<option value="${esc(g.id)}">${esc(g.title)}</option>`).join('');
+ sel.value=S.goals[cur]?cur:'';
+}
+function dueText(x){
+ if(!x.due)return'No deadline';const d=diff(x.due,today());
+ if(x.status!=='open')return'Due '+nice(x.due);
+ if(d<0)return`<span class="late">${-d} day${d<-1?'s':''} late</span>`;
+ if(d===0)return'<span class="late">Due today</span>';if(d===1)return'Due tomorrow';return'Due '+nice(x.due);
+}
+function renderList(){
+ const f=S.filter;let L=tasks();
+ if(f==='open')L=L.filter(x=>x.status==='open');else if(f==='done')L=L.filter(x=>x.status!=='open');else L=L.filter(x=>x.status==='open'&&x.prio==+f);
+ L.sort((a,b)=>(a.status==='open'?0:1)-(b.status==='open'?0:1)||a.prio-b.prio||(a.due||'9').localeCompare(b.due||'9'));
+ $('emptyBox').hidden=tasks().length>0;
+ $('list').innerHTML=L.length?L.map(x=>`<li class="task ${x.status}" data-id="${esc(x.id)}">
+  <button class="check" data-a="done" aria-label="${x.status==='done'?'Mark not done':'Mark done'}">${x.status==='done'?'✓':''}</button>
+  <div><div class="t"><span class="pdot" style="background:${P[x.prio].c}"></span>${esc(x.title)}</div>
+  <div class="m">${dueText(x)}${x.goal&&S.goals[x.goal]?' · '+esc(S.goals[x.goal].title):''}${x.status==='skipped'?' · Skipped':''}${x.repeat&&RLAB[x.repeat]?' · Repeats '+RLAB[x.repeat]:''}</div></div>
+  <div class="acts">
+   <select data-a="prio" aria-label="Importance" style="border-color:${P[x.prio].c}">${P.map((p,i)=>`<option value="${i}"${i===x.prio?' selected':''}>${p.n}</option>`).join('')}</select>
+   <input type="date" data-a="due" value="${esc(x.due||'')}" aria-label="Deadline" style="min-height:36px;font-size:14px;padding:4px 8px">
+   ${x.status==='open'?'<button data-a="skip">Skip</button>':x.status==='skipped'?'<button data-a="reopen">Reopen</button>':''}
+   <button class="ghost" data-a="del" aria-label="Delete">✕</button>
+  </div></li>`).join(''):(tasks().length?'<li class="empty">Nothing here.</li>':'');
+}
+function renderRems(){
+ const t=today(),open=openT();
+ const late=open.filter(x=>x.due&&x.due<t).sort((a,b)=>a.prio-b.prio);
+ const soon=open.filter(x=>x.due&&x.due>=t&&diff(x.due,t)<=3).sort((a,b)=>a.due<b.due?-1:1);
+ const goalSoon=Object.values(S.goals).filter(g=>g.due&&diff(g.due,t)>=0&&diff(g.due,t)<=14);
+ let h='';
+ late.forEach(x=>{const imp=x.prio<2;h+=`<div class="rem" data-id="${esc(x.id)}"><div class="k late">Missed · ${P[x.prio].n}</div><div>${esc(x.title)}</div>
+  <div class="row">${imp?'<button data-a="today" class="pri">Do it today</button><button data-a="tomorrow">Tomorrow</button>':'<button data-a="rest">Let it go</button><button data-a="today">Do it today</button>'}</div></div>`});
+ soon.forEach(x=>{h+=`<div class="rem"><div class="k">${dueText(x)} · ${P[x.prio].n}</div><div>${esc(x.title)}</div></div>`});
+ goalSoon.forEach(g=>{h+=`<div class="rem"><div class="k">Goal deadline ${nice(g.due)}</div><div>${esc(g.title)}</div></div>`});
+ $('rems').innerHTML=h||'<p class="empty">No deadlines in the next 3 days.</p>';
+}
+function renderGoals(){
+ const G=Object.values(S.goals);
+ $('goals').innerHTML=G.length?G.map(g=>{const T=tasks().filter(x=>x.goal===g.id),d=T.filter(x=>x.status==='done').length,p=T.length?Math.round(d/T.length*100):0;
+  return`<div class="goal"><div class="row" style="justify-content:space-between"><b>${esc(g.title)}</b><span class="note">${d}/${T.length} tasks${g.due?' · by '+nice(g.due):''} <button class="ghost" data-g="${esc(g.id)}" aria-label="Delete goal" style="min-height:32px">✕</button></span></div><div class="bar"><i style="width:${p}%"></i></div></div>`}).join(''):'<p class="empty">No goals yet. Use “New goal” to add one, then link tasks to it.</p>';
+}
+function renderChart(){
+ const t=today(),cols=[];
+ if(S.range==='day'){for(let i=13;i>=0;i--){const d=addDays(t,-i);cols.push({from:d,to:d,lab:i===0?'Today':parse(d).toLocaleDateString(undefined,{day:'numeric',month:'numeric'}),now:i===0})}}
+ else{for(let i=7;i>=0;i--){const to=addDays(t,-i*7),from=addDays(to,-6);cols.push({from,to,lab:i===0?'This wk':parse(from).toLocaleDateString(undefined,{day:'numeric',month:'short'}),now:i===0})}}
+ let max=1,html='';
+ if(S.metric==='tasks'){
+  cols.forEach(c=>{c.by=[0,0,0,0];tasks().forEach(x=>{if(x.status==='done'&&x.doneOn>=c.from&&x.doneOn<=c.to)c.by[x.prio]++});c.tot=c.by.reduce((a,b)=>a+b,0);max=Math.max(max,c.tot)});
+  html=cols.map(c=>`<div class="col${c.now?' today':''}" title="${c.tot} done">${c.by.map((n,i)=>n?`<div class="seg" style="height:${n/max*100}%;background:${P[i].c}"></div>`:'').join('')}<span class="v" style="bottom:calc(${c.tot/max*100}% + 2px)">${c.tot||''}</span></div>`).join('');
+  $('legend').innerHTML=P.map(p=>`<span><span class="pdot" style="background:${p.c}"></span>${p.n}</span>`).join('')+'<span>Number of tasks completed</span>';
+ }else{
+  max=100;cols.forEach(c=>c.v=avgCheck(c.from,c.to));
+  html=cols.map(c=>`<div class="col${c.now?' today':''}">${c.v!=null?`<div class="seg" style="height:${c.v}%;background:var(--acc)"></div>`:''}<span class="v" style="bottom:calc(${c.v||0}% + 2px)">${c.v!=null?c.v+'%':''}</span></div>`).join('');
+  $('legend').innerHTML='<span>Your own rating of each day’s progress'+(S.range==='week'?', averaged per week':'')+'. Empty columns are days without a check-in.</span>';
+ }
+ if(C3){
+  const pal=PH();
+  C3.update(cols.map(c=>S.metric==='tasks'
+   ?{lab:c.lab,now:c.now,label:c.tot?String(c.tot):'',segs:c.by.map((n,i)=>({v:n,c:pal[i]})),tip:`${c.lab}: ${c.tot} done`+c.by.map((n,i)=>n?`\n${P[i].n}: ${n}`:'').join('')}
+   :{lab:c.lab,now:c.now,label:c.v!=null?c.v+'%':'',segs:[{v:c.v||0,c:0xff7a1a}],tip:c.v!=null?`${c.lab}: ${c.v}% progress`:`${c.lab}: no check-in`}),max);
+  $('chart3d').hidden=false;$('chart').hidden=true;$('labels').hidden=true;$('hint').hidden=false;
+  return;
+ }
+ $('chart').innerHTML=html;
+ $('labels').innerHTML=cols.map(c=>`<span>${esc(c.lab)}</span>`).join('');
+}
+function renderGrowth(g){
+ $('verdict').textContent=g.v;$('verdict').className='verdict '+g.cls;
+ const m=Math.max(g.a.s,g.b.s,1);
+ $('cmp').innerHTML=`<div><span>Last 7 days</span><i style="width:${g.a.s/m*100}%"></i><b>${g.a.s}</b></div><div><span>7 days before</span><i style="width:${g.b.s/m*100}%"></i><b>${g.b.s}</b></div>`+
+  (g.ca!=null||g.cb!=null?`<p class="note">Average check-in: ${g.ca??'–'}% this week, ${g.cb??'–'}% the week before.</p>`:'')+
+  (g.missed?`<p class="note" style="color:var(--acc)">${g.missed} important task${g.missed>1?'s are':' is'} overdue.</p>`:'');
+}
+function renderHist(){
+ const C=Object.values(S.checks).sort((a,b)=>a.id<b.id?1:-1).slice(0,10);
+ $('hist').innerHTML=C.length?C.map(c=>`<li><div class="d">${nice(c.id)} · ${c.progress}%</div>${c.note?`<div>${esc(c.note)}</div>`:''}${c.reply?`<div class="r">${esc(c.reply)}</div>`:''}</li>`).join(''):'<li class="empty">Your daily check-ins will appear here.</li>';
+}
+let editing=false;
+function renderCheckin(){
+ const c=S.checks[today()];
+ if(c&&!editing){$('checkin').hidden=true;$('checked').hidden=false;if(!busy&&!chat.length)$('botSay').textContent=c.reply||`Logged ${c.progress}% for today. Nice work showing up.`}
+ else{$('checkin').hidden=false;$('checked').hidden=true;if(!busy&&!c&&!chat.length)$('botSay').textContent=greet()}
+}
+function greet(){
+ const h=new Date().getHours(),open=openT(),late=open.filter(x=>x.due&&x.due<today()&&x.prio<2);
+ let s=(h<12?'Good morning!':h<18?'Good afternoon!':'Good evening!')+' How much progress did you make today?';
+ if(late.length)s+=`\nReminder: “${late[0].title}” is overdue.`;
+ else{const d=open.filter(x=>x.due===today());if(d.length)s+=`\nDue today: ${d.map(x=>'“'+x.title+'”').slice(0,3).join(', ')}.`}
+ return s;
+}
+
+/* ---------- assistant (AI with offline fallback) ---------- */
+let busy=false;
+function context(){
+ const t=today(),o=openT();
+ const line=x=>`- ${x.title} [${P[x.prio].n}]${x.due?' due '+x.due:''}${x.status!=='open'?' ('+x.status+(x.doneOn?' '+x.doneOn:'')+')':''}`;
+ return`Today is ${t}.\nOpen tasks:\n${o.map(line).join('\n')||'none'}\nRecently done or skipped:\n${tasks().filter(x=>x.status!=='open').slice(-15).map(line).join('\n')||'none'}\nGoals: ${Object.values(S.goals).map(g=>g.title+(g.due?' by '+g.due:'')).join('; ')||'none'}\nRecent check-ins: ${Object.values(S.checks).sort((a,b)=>a.id<b.id?-1:1).slice(-7).map(c=>c.id+' '+c.progress+'%'+(c.note?' "'+c.note+'"':'')).join('; ')||'none'}`;
+}
+async function ask(prompt,el,fallback){
+ if(!sample){el.textContent=fallback;return fallback}
+ el.classList.add('wait');el.textContent='Thinking…';
+ try{if(/^(botSay|fbSay)$/.test(el.id))BOT?.talk(true);const r=await sample(prompt,{onText:({text})=>{el.classList.remove('wait');el.textContent=text},cache:false});el.classList.remove('wait');el.textContent=r.text;if(/^(botSay|fbSay)$/.test(el.id))setTimeout(()=>BOT?.talk(false),50);return r.text}
+ catch(e){el.classList.remove('wait');el.textContent=fallback;if(/^(botSay|fbSay)$/.test(el.id))setTimeout(()=>BOT?.talk(false),50);return fallback}
+}
+const SYS='You are a warm, direct personal assistant inside a task dashboard. Speak to the user as "you". Plain text only, no markdown, no lists unless asked. ';
+const REST=['It’s okay to take a rest day. This one wasn’t important, so let it go and recharge.','Skipping a low-priority task is fine. Rest is part of progress too.','No guilt here. One day off a small task won’t hurt your goals.'];
+const PUSH=['This one matters. Can you give it just 25 focused minutes today? Starting is the hardest part.','Important tasks are where growth happens. Let’s move it to today or tomorrow, not someday.','You’ve got this. Block a slot for it tomorrow morning before anything else.'];
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+const RLAB={daily:'every day',weekdays:'on weekdays',weekly:'every week'};
+function nextDue(from,rp){let d=addDays(from,rp==='weekly'?7:1);if(rp==='weekdays')while([0,6].includes(parse(d).getDay()))d=addDays(d,1);return d}
+function finish(x,status){
+ put('tasks',status==='done'?{...x,status:'done',doneOn:today()}:{...x,status:'skipped',skippedOn:today()});
+ if(RLAB[x.repeat]&&!tasks().some(o=>o.id!==x.id&&o.status==='open'&&o.title===x.title&&o.repeat===x.repeat)){
+  const base=x.due&&x.due>today()?x.due:today();
+  put('tasks',{...x,id:uid(),status:'open',doneOn:'',skippedOn:'',due:nextDue(base,x.repeat),created:today()});
+ }
+}
+function onSkip(x){
+ const imp=x.prio<2,find=rowOr(x.id,$('list')),job=++M.job,cur=()=>S.tasks[x.id]||x;
+ Bot.hush();
+ Bot.go(find).then(()=>{if(job!==M.job)return;
+  if(!imp){
+   Bot.zap(find);finish(cur(),'skipped');
+   Bot.say(pick(REST),[{label:'Thanks',pri:true,run:()=>Bot.home()}]);
+   ask(SYS+`The user skipped a ${P[x.prio].n.toLowerCase()} task: "${x.title}". In 1-2 sentences, tell them kindly it is okay to rest one day.\n\n${context()}`,fbSay,fbSay.textContent);
+  }else{
+   Bot.say(pick(PUSH),[
+    {label:'Do it today',pri:true,run:()=>Bot.work(find,()=>put('tasks',{...cur(),status:'open',due:today()}),`Done. “${x.title}” is now due today. You’ve got this!`)},
+    {label:'Tomorrow',run:()=>Bot.work(find,()=>put('tasks',{...cur(),status:'open',due:addDays(today(),1)}),`Moved to tomorrow. I’ll remind you first thing.`)},
+    {label:'Skip anyway',run:()=>Bot.work(find,()=>finish(cur(),'skipped'),'Okay, skipped. Let’s make tomorrow count.')}]);
+   ask(SYS+`The user wants to skip a ${P[x.prio].n.toLowerCase()} task: "${x.title}"${x.due?' due '+x.due:''}. In 2-3 sentences, motivate them to do it today or tomorrow instead. Be specific and encouraging, suggest a tiny first step.\n\n${context()}`,fbSay,fbSay.textContent);
+  }});
+}
+const CHEER=['Nice! One more off the list.','Done and dusted!','Great work. Keep the streak going!'];
+
+/* ---------- events ---------- */
+$('addForm').addEventListener('submit',e=>{e.preventDefault();const title=$('ftitle').value.trim();if(!title)return;
+ const id=uid(),pr=+$('fprio').value;put('tasks',{id,title,prio:pr,due:$('fdue').value||'',goal:$('fgoal').value||'',repeat:$('frep').value||'',status:'open',created:today()});
+ Bot.work(rowOr(id,$('list')),null,`Added “${title}” as ${P[pr].n.toLowerCase()}.`);
+ $('ftitle').value='';$('fdue').value='';$('ftitle').focus()});
+$('newGoalBtn').addEventListener('click',()=>{$('goalForm').hidden=!$('goalForm').hidden;if(!$('goalForm').hidden)$('gtitle').focus()});
+$('goalForm').addEventListener('submit',e=>{e.preventDefault();const title=$('gtitle').value.trim();if(!title)return;const id=uid();
+ put('goals',{id,title,due:$('gdue').value||''});Bot.work($('goals'),null,`New goal: “${title}”. Let’s get there!`);$('gtitle').value='';$('gdue').value='';$('goalForm').hidden=true;$('fgoal').value=id});
+$('goals').addEventListener('click',e=>{const id=e.target.closest('[data-g]')?.dataset.g;if(!id)return;del('goals',id);tasks().filter(x=>x.goal===id).forEach(x=>put('tasks',{...x,goal:''}))});
+document.querySelectorAll('[data-f]').forEach(b=>b.addEventListener('click',()=>{S.filter=b.dataset.f;document.querySelectorAll('[data-f]').forEach(c=>c.setAttribute('aria-pressed',c===b));renderList()}));
+document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{S.metric=b.dataset.m;document.querySelectorAll('[data-m]').forEach(c=>c.setAttribute('aria-pressed',c===b));renderChart()}));
+document.querySelectorAll('[data-r]').forEach(b=>b.addEventListener('click',()=>{S.range=b.dataset.r;document.querySelectorAll('[data-r]').forEach(c=>c.setAttribute('aria-pressed',c===b));renderChart()}));
+$('list').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;const x=S.tasks[b.closest('[data-id]').dataset.id];if(!x)return;
+ const a=b.dataset.a;
+ const row=b.closest('[data-id]');
+ if(a==='done'){if(x.status==='done')put('tasks',{...x,status:'open',doneOn:''});else{Bot.zap(row);finish(x,'done');Bot.work(rowOr(x.id,$('fDone')),null,x.prio===0?`Yes! “${x.title}” is done. That’s ${P[0].w} points!`:pick(CHEER),1800)}}
+ if(a==='skip')onSkip(x);
+ if(a==='reopen')Bot.work(rowOr(x.id,$('list')),()=>put('tasks',{...S.tasks[x.id]||x,status:'open'}),`“${x.title}” is back on your list.`);
+ if(a==='del')Bot.work(row,()=>del('tasks',x.id),'Deleted it for you.',1500)});
+$('list').addEventListener('change',e=>{const el=e.target,a=el.dataset.a;if(!a)return;const x=S.tasks[el.closest('[data-id]').dataset.id];if(!x)return;
+ if(a==='prio'){put('tasks',{...x,prio:+el.value});Bot.work(rowOr(x.id,$('list')),null,`Got it. “${x.title}” is now ${P[+el.value].n.toLowerCase()}.`,1800)}
+ if(a==='due'){put('tasks',{...x,due:el.value});Bot.work(rowOr(x.id,$('list')),null,el.value?`New deadline for “${x.title}”: ${nice(el.value)}.`:`Removed the deadline from “${x.title}”.`,1800)}});
+$('rems').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;const x=S.tasks[b.closest('[data-id]').dataset.id];if(!x)return;
+ const a=b.dataset.a,rem=b.closest('.rem');
+ if(a==='today')Bot.work(rem,()=>put('tasks',{...x,due:today()}),`“${x.title}” is now due today. Let’s do this!`);
+ if(a==='tomorrow')Bot.work(rem,()=>put('tasks',{...x,due:addDays(today(),1)}),`Moved “${x.title}” to tomorrow.`);
+ if(a==='rest')onSkip(x)});
+$('cProg').addEventListener('input',()=>$('cOut').textContent=$('cProg').value+'%');
+$('reCheck').addEventListener('click',()=>{const c=S.checks[today()];editing=true;if(c){$('cProg').value=c.progress;$('cOut').textContent=c.progress+'%';$('cNote').value=c.note||''}renderCheckin()});
+/* ---------- chat: tell the robot what you did ---------- */
+const chat=[];
+function logMsg(who,text){chat.push({who,text});if(chat.length>30)chat.shift();const L=$('log');L.hidden=false;
+ const d=document.createElement('div');d.className='msg '+who;d.textContent=text;L.append(d);while(L.children.length>12)L.firstChild.remove();L.scrollTop=L.scrollHeight}
+function robotSays(text){$('botSay').classList.remove('wait');$('botSay').textContent=text;logMsg('bot',text);if(M.mode!=='home'||!homeSpot().dock||!stageOn)Bot.say(text,[],5000)}
+const STOP=new Set("i im i'm ive i've have has had just today tonight yesterday morning evening the a an my of to for and with on in at it this that some all finally also completed complete finished finish done did do solved wrapped up got went was were is am be been really about went hit managed played through".split(' '));
+const words=s=>s.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w.length>1&&!STOP.has(w));
+function matchTasks(text,pool){
+ const tw=words(text);if(!tw.length)return[];
+ return pool.map(t=>{const ww=words(t.title);let sc=0;tw.forEach(a=>{if(ww.some(b=>a===b||(a.length>2&&b.length>2&&(a.startsWith(b)||b.startsWith(a)))))sc++});return{t,sc}})
+  .filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc||a.t.prio-b.t.prio).map(x=>x.t);
+}
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const DONE=/\b(complet\w*|finish\w*|done|did|solved|wrapped up|achiev\w*|submitted|practi[cs]ed|studied|worked on|wrote|read|revised|cleared|attended|went to|went for|hit the|worked out|exercised|ran|walked|meditated|cooked|cleaned|played|managed to|got through)\b/i;
+const SKIP=/\b(skip\w*|didn'?t|did not|couldn'?t|could not|missed|no time|wasn'?t able|not able|failed)\b/i;
+function subjects(text,verb){
+ const vm=text.match(verb);let s=vm?text.slice(vm.index+vm[0].length):text;
+ if(!s.replace(/\b(today|tonight|this (morning|evening|afternoon)|yesterday|finally|already|just)\b|[.!?]/ig,'').trim())s=vm?vm[0]:text;
+ return s.replace(/\b(today|tonight|this (morning|evening|afternoon)|yesterday|finally|already|just)\b/ig,'').split(/,|\band\b|&|\+/i).map(x=>x.replace(/^\s*(the|my|a|an|with|on)\s+/i,'').replace(/[.!?]+$/,'').trim()).filter(x=>x.length>1);
+}
+function checkinAction(gain,note,pct){
+ const c=S.checks[today()],from=c?.progress??0,to=pct!=null?pct:Math.min(100,from+gain);
+ return{type:'checkin',progress:to,note,label:c?`Raise today’s check-in from ${from}% to ${to}%`:`Log today’s check-in at ${to}%`,on:true};
+}
+const FEEL=[['tired',/\b(tired|exhausted|sleepy|drained|burn(ed|t)[ -]?out|worn out|no energy|fatigued)\b/i],['stressed',/\b(stress\w*|anxious|anxiety|overwhelm\w*|pressure|panic\w*|worried|nervous)\b/i],['sad',/\b(sad|down|upset|lonely|depress\w*|bad day|awful|terrible|not (feeling )?(good|great|okay|ok)|cry\w*|hurt)\b/i],['angry',/\b(angry|frustrat\w*|annoyed|irritat\w*|mad at)\b/i],['happy',/\b(happy|great day|awesome|amazing|excited|proud|good day|fantastic|feeling good|wonderful)\b/i]];
+const feelOf=t=>(FEEL.find(([,r])=>r.test(t))||[])[0];
+const KINDS=[['body',/\b(gym|work ?out|worked out|exercis\w*|run|ran|running|jog\w*|yoga|swim\w*|walk\w*|cycl\w*|sports?|football|cricket|badminton|tennis|stretch\w*|lift\w*|cardio|hik\w*|danc\w*)\b/i],['learn',/\b(dsa|leetcode|stud\w*|read\w*|books?|course|lecture|class|revis\w*|notes|practi\w*|learn\w*|exams?|chapters?|homework|problems?)\b/i],['work',/\b(project|cod\w*|assignment|report|meeting|emails?|deploy\w*|presentation|interview|resume|submit\w*|office|client)\b/i],['self',/\b(meditat\w*|sleep|slept|journal\w*|cook\w*|clean\w*|laundry|water|therapy|rest\w*|skincare|groceries)\b/i]];
+const kindOf=t=>(KINDS.find(([,r])=>r.test(t))||['any'])[0];
+const REACT={
+ body:['Great! That’s amazing. Showing up for your body takes real discipline, and you did it.','Great job! I love that for you. Your future self is already saying thank you.','Great! How are you feeling after it? Hopefully the good kind of tired.'],
+ learn:['Look at you go! Every bit of practice makes the next one easier.','That’s brilliant. Consistency like this is exactly how people get really good at things.','So proud of you! Choosing to learn when you could’ve been scrolling is a big deal.'],
+ work:['Nice, that’s a real win! One less thing on your mind.','Great job getting that done. You must feel so much lighter now.','Ticking that off is huge. Well done, seriously!'],
+ self:['I love that you’re taking care of yourself. That matters just as much as any task.','That’s so good to hear. Little things like that make everything else easier.'],
+ any:['That’s great! Well done, really.','Nice one! I’m genuinely happy for you.','Love that! Small wins add up faster than you think.']};
+const FEEL_ADD={tired:' Make sure you rest tonight, you’ve earned it.',stressed:' And hey, breathe. You’re handling more than you think.',sad:' I know today feels heavy, but this still counts. I’m proud of you.',angry:' Sounds like it wasn’t an easy day, which makes this even more impressive.',happy:' I can feel your good mood from here!'};
+function repeatGroup(title,id){const g='rep-'+(id||title);return[
+ {type:'repeat',id,title,repeat:'daily',label:'Yes, every day',group:g,radio:true,head:`Make “${title}” a regular task?`},
+ {type:'repeat',id,title,repeat:'weekdays',label:'Yes, on weekdays',group:g,radio:true},
+ {type:'repeat',id,title,repeat:'weekly',label:'Yes, once a week',group:g,radio:true},
+ {type:'none',label:'No, just this time',group:g,radio:true,on:true}]}
+function lighten(on){const t=today();return openT().filter(x=>x.prio>=2&&x.due&&x.due<=t).map(x=>({type:'due',id:x.id,due:addDays(t,1),label:`Move “${x.title}” to tomorrow`,sub:P[x.prio].n,on}))}
+function localPlan(text){
+ const t=today(),open=openT(),pct=(text.match(/(\d{1,3})\s*%/)||[])[1],feel=feelOf(text),low=text.toLowerCase().trim();
+ if(/^(hi+|hey+|hello|yo|sup|good (morning|afternoon|evening))\b/.test(low)&&low.split(/\s+/).length<=4){const h=new Date().getHours();
+  return{mood:'happy',reply:pick([`Hey you! So good to see you. How’s your ${h<12?'morning':h<18?'day':'evening'} going?`,'Hi! I was hoping you’d stop by. What’s on your mind today?','Hello! Tell me everything. What did you get up to today?']),actions:[]}}
+ if(/\b(thank\w*|thx|ty)\b/.test(low))return{mood:'happy',reply:pick(['Anytime! That’s what I’m here for.','Aww, you’re welcome. I’m really proud of you, you know.','Always happy to help!']),actions:[]};
+ if(/\bhow are you\b|how('s| is) it going|how r u/.test(low))return{mood:'happy',reply:'I’m doing great, especially now that you’re here! How are you feeling today, honestly?',actions:[]};
+ if(/\b(who are you|your name|what are you)\b/.test(low))return{mood:'happy',reply:'I’m Pip, your little assistant! I keep track of your tasks and goals, cheer you on, and make sure the important stuff doesn’t slip.',actions:[]};
+ if(/^\s*(add|new task|remind me( to)?|create)\b/i.test(text)){
+  const rp=/every ?day|daily/i.test(text)?'daily':/weekday/i.test(text)?'weekdays':/weekly|every week/i.test(text)?'weekly':'';
+  const title=cap(text.replace(/^\s*(add( a)?( new)? task|add|new task|create( a)?( task)?|remind me( to)?)\s*:?\s*/i,'').replace(/\b(today|tomorrow|every ?day|daily|on weekdays|weekdays|weekly|every week)\b/ig,'').trim()||'New task');
+  const due=/tomorrow/i.test(text)?addDays(t,1):/today/i.test(text)||rp?t:'';
+  const g=matchTasks(title,Object.values(S.goals))[0];
+  return{mood:'happy',reply:`Sure thing! Let’s add “${title}”${rp?', repeating '+RLAB[rp]:''}. How important is it to you?`,actions:[0,1,2,3].map(p=>({type:'add',title,prio:p,due,repeat:rp,goal:g?.id||'',done:false,label:`Add as ${P[p].n.toLowerCase()}`+(g?` under “${g.title}”`:''),on:p===1,radio:true,group:'addprio'}))};
+ }
+ if(feel&&!DONE.test(text)&&!SKIP.test(text)){
+  const L=lighten(feel==='tired'||feel==='stressed'),top=open.filter(x=>x.prio===0).sort((a,b)=>(a.due||'9')<(b.due||'9')?-1:1)[0];
+  const R={tired:'Oh no, that sounds really draining. You don’t have to do everything today.'+(L.length?' Want me to push the small stuff to tomorrow so you can rest?':' Maybe pick one small thing, then rest. You deserve it.'),
+   stressed:'That sounds like a lot to carry. Let’s take it one step at a time.'+(top?` If you only do one thing today, make it “${top.title}”.`:'')+(L.length?' I can take the less important tasks off your plate for now.':''),
+   sad:'I’m really sorry you’re feeling this way. It’s okay to have off days, and you don’t have to be productive to be worth something. Do you want to talk about it? I’m here.'+(L.length?' I can also lighten your list if that would help.':''),
+   angry:'Ugh, that sounds frustrating. It’s completely okay to feel that way. Want to vent, or should we turn it into knocking out one quick task?',
+   happy:'I love that! Your good mood is contagious. What made today so good?'};
+  return{mood:feel==='happy'?'happy':'concerned',reply:R[feel],actions:feel==='angry'||feel==='happy'?[]:L};
+ }
+ if(SKIP.test(text)){
+  const uniq=[...new Set(subjects(text,SKIP).flatMap(x=>matchTasks(x,open).slice(0,1)))];
+  if(!uniq.length)return{mood:'concerned',reply:'That’s okay, it happens to everyone. Which task was it? Tell me part of its name and I’ll help you find a new time for it.',actions:[]};
+  const imp=uniq.some(x=>x.prio<2);
+  return{mood:imp?'concerned':'happy',reply:imp?pick(['Hey, no judgment at all, life happens. But I know this one matters to you. Could we find a small slot for it tomorrow?','That’s okay. One missed day doesn’t undo your progress. Since it’s important though, let’s not let it slide. Tomorrow?']):pick(['Honestly? That’s totally fine. Rest is part of the process too.','No worries at all. Skipping the small stuff sometimes is how you keep energy for what matters.']),
+   actions:uniq.flatMap(x=>x.prio<2?[{type:'due',id:x.id,due:addDays(t,1),label:`Move “${x.title}” to tomorrow`,on:true},{type:'due',id:x.id,due:t,label:`Keep “${x.title}” for later today`,on:false}]:[{type:'skip',id:x.id,label:`Mark “${x.title}” as skipped (rest day)`,on:true},{type:'due',id:x.id,due:addDays(t,1),label:`Move “${x.title}” to tomorrow`,on:false}])};
+ }
+ if(DONE.test(text)){
+  const subs=subjects(text,DONE),acts=[],reps=[],names=[];let gain=0;const used=new Set();
+  subs.forEach(sb=>{
+   const m=matchTasks(sb,open).filter(x=>!used.has(x.id));
+   if(m.length){const x=m[0];used.add(x.id);gain+=P[x.prio].w*6;acts.push({type:'done',id:x.id,label:`Mark “${x.title}” as done`,sub:P[x.prio].n,on:true});if(!RLAB[x.repeat]){reps.push(...repeatGroup(x.title,x.id));names.push(x.title)}}
+   else{const g=matchTasks(sb,Object.values(S.goals))[0],title=cap(sb);gain+=12;
+    acts.push({type:'add',title,prio:1,due:t,goal:g?.id||'',done:true,label:`Log “${title}” as done today`+(g?` under “${g.title}”`:''),on:true});reps.push(...repeatGroup(title,''));names.push(title)}
+  });
+  [...new Set(acts.map(a=>a.goal||S.tasks[a.id]?.goal).filter(Boolean))].forEach(id=>S.goals[id]&&acts.push({type:'info',label:`Goal “${S.goals[id].title}” will move forward`,on:true,fixed:true}));
+  acts.push(checkinAction(gain,'Completed '+subs.join(', '),pct!=null?Math.min(100,+pct):null));
+  acts[0].head='Update today';
+  let reply=pick(REACT[kindOf(text)])+(feel&&FEEL_ADD[feel]?FEEL_ADD[feel]:'');
+  if(names.length)reply+=` Should I make ${names.map(x=>'“'+x+'”').join(' and ')} a regular task, so I can remind you and cheer you on next time too?`;
+  return{mood:'happy',reply,actions:[...reps,...acts]};
+ }
+ if(/\b(due|deadline|pending|left|todo|to do|what.*today)\b/i.test(text)){
+  const L=open.filter(x=>x.due).sort((a,b)=>a.prio-b.prio||(a.due<b.due?-1:1)).slice(0,5);
+  return{mood:'thinking',reply:L.length?'Here’s what’s on your plate:\n'+L.map(x=>`• ${x.title} (${P[x.prio].n.toLowerCase()}), ${x.due<t?'overdue':x.due===t?'due today':'due '+nice(x.due)}`).join('\n')+'\nYou’ve got this, one at a time.':'Nothing with a deadline right now. Enjoy the breathing room!',actions:[]};
+ }
+ if(/\b(how am i|growing|doing|progress|analysis|stats)\b/i.test(text)){
+  const g=growth(),base=`${g.a.n} tasks done in the last 7 days (${g.a.s} points) against ${g.b.n} the week before.`;
+  return{mood:g.cls==='down'?'concerned':'happy',reply:g.cls==='up'?`Honestly? You’re growing, and I can see it. ${base} Keep it up!`:g.cls==='down'?`You’ve slowed down a little, and that’s okay, it happens to everyone. ${base}${g.missed?` Let’s start with the ${g.missed} overdue important task${g.missed>1?'s':''} together.`:''}`:`You’re holding steady. ${base} One extra important task this week would tip you into growth!`,actions:[]};
+ }
+ if(pct!=null)return{mood:'happy',reply:`Thanks for telling me! Want me to log that?`,actions:[checkinAction(0,text,Math.min(100,+pct))]};
+ return{mood:'neutral',reply:pick(['I’m listening! Tell me what you got done, what you skipped, or how you’re feeling, and I’ll take care of the rest.','Tell me more! Did you finish something, skip something, or do you just want to chat?']),actions:[]};
+}
+async function aiPlan(text){
+ const list=tasks().map(x=>`${x.id} | ${x.title} | ${P[x.prio].n} | due ${x.due||'none'} | ${x.status}${x.goal?' | goal '+x.goal:''}${x.repeat?' | repeats '+x.repeat:''}`).join('\n')||'none';
+ const goals=Object.values(S.goals).map(g=>`${g.id} | ${g.title}`).join('\n')||'none';
+ const c=S.checks[today()];
+ const prompt=`You are Pip, a cute robot companion inside the user's task dashboard, with real emotional intelligence. Talk like a close, supportive friend: natural, warm, casual, short, never robotic or formal, plain text with no markdown. Notice feelings in what they say (tiredness, stress, pride, sadness) and respond to the feeling first. Celebrate wins genuinely (for example start with "Great!"). When they did something that sounds like a habit (gym, running, reading, DSA practice, meditation) and it is not already a repeating task, ask whether you should make it a regular task and include repeat actions for daily, weekdays and weekly. You manage the user's task dashboard. Today is ${today()}. Today's check-in: ${c?c.progress+'%':'none yet'}.
+Tasks (id | title | importance | due | status | goal | repeat):\n${list}\nGoals (id | title):\n${goals}
+Recent chat:\n${chat.slice(-8).map(m=>(m.who==='me'?'User: ':'You: ')+m.text).join('\n')}
+The user just said: "${text}"
+Work out what changed and propose dashboard updates the user can confirm. Match what they did to existing open tasks when reasonable (e.g. "DSA" matches "Practice DSA problems"). If nothing matches, propose adding it as a completed task, linked to a matching goal if any. When they completed something, also propose raising today's check-in progress sensibly. If they skipped an important or very important task, encourage them and propose moving it to today or tomorrow; for slightly/not important ones say resting is okay. Questions just get an answer with no actions.
+Return ONLY JSON: {"reply": "1-3 warm sentences, like a friend", "mood": "happy|concerned|neutral|thinking", "actions": [ one of:
+{"type":"done","id":"<task id>"} | {"type":"add","title":"...","prio":0-3,"due":"YYYY-MM-DD","goal":"<goal id or empty>","done":true|false} | {"type":"due","id":"<task id>","due":"YYYY-MM-DD"} | {"type":"skip","id":"<task id>"} | {"type":"prio","id":"<task id>","prio":0-3} | {"type":"checkin","progress":0-100,"note":"..."} | {"type":"repeat","id":"<task id or empty>","title":"...","repeat":"daily|weekdays|weekly"}
+, each also with "label" (short, human, e.g. Mark “Practice DSA” as done) and "on" (true if recommended)]}. prio: 0 very important, 1 important, 2 slightly, 3 not important.`;
+ const v=await sample.json(prompt,{modelTier:'default',cache:false});
+ if(!v||typeof v.reply!=='string')throw 0;
+ const ok=(Array.isArray(v.actions)?v.actions:[]).filter(a=>a&&typeof a.label==='string'&&(
+  (['done','due','skip','prio'].includes(a.type)&&S.tasks[a.id])||(a.type==='add'&&typeof a.title==='string'&&a.title.trim())||(a.type==='checkin'&&Number.isFinite(+a.progress))||(a.type==='repeat'&&RLAB[a.repeat]&&(S.tasks[a.id]||(typeof a.title==='string'&&a.title.trim())))))
+  .map(a=>({...a,prio:a.prio!=null?Math.max(0,Math.min(3,+a.prio|0)):a.prio,progress:a.progress!=null?Math.max(0,Math.min(100,Math.round(+a.progress))):a.progress,goal:S.goals[a.goal]?a.goal:'',due:/^\d{4}-\d\d-\d\d$/.test(a.due||'')?a.due:(a.type==='add'?today():a.due),on:a.on!==false}));
+ const groups={};ok.forEach(a=>{if(a.type==='repeat'){a.id=S.tasks[a.id]?a.id:'';a.title=a.title||S.tasks[a.id]?.title||'';a.radio=true;a.group='rep-'+(a.id||a.title);a.on=false;a.label=a.label||'Yes, '+RLAB[a.repeat];(groups[a.group]=groups[a.group]||[]).push(a)}});
+ const out=ok.filter(a=>a.type!=='repeat');const pre=[];
+ Object.entries(groups).forEach(([g,L])=>{L[0].head=`Make “${L[0].title}” a regular task?`;pre.push(...L,{type:'none',label:'No, just this time',group:g,radio:true,on:true})});
+ if(out[0]&&pre.length)out[0].head='Update today';
+ return{reply:v.reply,mood:['happy','concerned','neutral','thinking'].includes(v.mood)?v.mood:'neutral',actions:[...pre,...out]};
+}
+let plan=null;
+function showOpts(p){
+ plan=p;const box=$('opts');if(!p.actions.length){box.hidden=true;return}
+ box.hidden=false;
+ box.innerHTML=(p.actions[0]?.head?'':'<p>Should I update these?</p>')+p.actions.map((a,i)=>(a.head?`<p>${esc(a.head)}</p>`:'')+(a.fixed?`<div class="opt note">${esc(a.label)}</div>`:
+  `<label class="opt"><input type="${a.radio?'radio':'checkbox'}" name="${esc(a.group||'optpick')}" data-i="${i}"${a.on?' checked':''}><span>${esc(a.label)}${a.sub?` <small>· ${esc(a.sub)}</small>`:''}</span></label>`)).join('')+
+  '<div class="row"><button type="button" class="pri" data-do="yes">Update</button><button type="button" data-do="no">Not now</button></div>';
+}
+$('opts').addEventListener('click',async e=>{const b=e.target.closest('button[data-do]');if(!b||!plan)return;
+ const picked=[...$('opts').querySelectorAll('input[data-i]:checked')].map(x=>plan.actions[+x.dataset.i]);
+ $('opts').hidden=true;plan=null;
+ if(b.dataset.do==='no'||!picked.length){robotSays('No problem, I left everything as it was.');return}
+ const t=today(),done=[],job=++M.job,goalsHit=new Set();let impSkip=false;
+ const chartEl=()=>$('chart3d').hidden?$('chart'):$('chart3d');
+ for(const a of picked){
+  const x=S.tasks[a.id],cur=()=>S.tasks[a.id]||x;let find,fn,doing,did;
+  if(a.type==='done'&&x){find=rowOr(x.id,$('list'));doing=`Marking “${x.title}” as done…`;did=`marked “${x.title}” done`;fn=()=>finish(cur(),'done');if(x.goal)goalsHit.add(x.goal)}
+  if(a.type==='add'){const id=uid(),title=a.title.trim();find=$('list');doing=`Adding “${title}”…`;did=`added “${title}”`;fn=()=>put('tasks',{id,title,prio:a.prio??1,due:a.due||'',goal:a.goal||'',status:a.done?'done':'open',doneOn:a.done?t:'',created:t});if(a.goal)goalsHit.add(a.goal)}
+  if(a.type==='due'&&x){find=rowOr(x.id,$('list'));doing=`Rescheduling “${x.title}”…`;did=`moved “${x.title}” to ${a.due===t?'today':nice(a.due)}`;fn=()=>put('tasks',{...cur(),status:'open',due:a.due})}
+  if(a.type==='skip'&&x){find=rowOr(x.id,$('list'));doing=`Marking “${x.title}” as skipped…`;did=`skipped “${x.title}”`;fn=()=>finish(cur(),'skipped');if(x.prio<2)impSkip=true}
+  if(a.type==='prio'&&x){find=rowOr(x.id,$('list'));doing=`Changing “${x.title}” to ${P[a.prio].n.toLowerCase()}…`;did=`set “${x.title}” to ${P[a.prio].n.toLowerCase()}`;fn=()=>put('tasks',{...cur(),prio:a.prio})}
+  if(a.type==='checkin'){find=chartEl;doing=`Updating today’s progress to ${a.progress}%…`;did=`set today’s progress to ${a.progress}%`;fn=()=>{const c=S.checks[t]||{id:t};put('checks',{...c,id:t,progress:a.progress,note:[c.note,a.note].filter(Boolean).join('; ')})}}
+  if(a.type==='repeat'&&RLAB[a.repeat]){
+   if(x){find=rowOr(x.id,$('list'));doing=`Making “${x.title}” a regular task…`;did=`made “${x.title}” repeat ${RLAB[a.repeat]}`;fn=()=>put('tasks',{...cur(),repeat:a.repeat})}
+   else{const title=(a.title||'').trim();if(title){find=$('list');doing=`Setting up “${title}” as a regular task…`;did=`set up “${title}” to repeat ${RLAB[a.repeat]}`;fn=()=>put('tasks',{id:uid(),title,prio:a.prio??1,due:nextDue(t,a.repeat),repeat:a.repeat,goal:a.goal||'',status:'open',created:t})}}
+  }
+  if(a.type==='add'&&a.repeat&&RLAB[a.repeat]&&fn){const f0=fn;fn=()=>{f0();const n=tasks().find(o=>o.title===a.title.trim()&&o.created===t&&!o.repeat);if(n)put('tasks',{...n,repeat:a.repeat})}}
+  if(!fn)continue;
+  if(job===M.job){await Bot.go(find);if(job===M.job){Bot.zap(find);Bot.say(doing);await wait(calm?150:700)}}
+  fn();done.push(did);
+  if(job===M.job){await wait(120);Bot.zap(find)}
+ }
+ if(goalsHit.size&&job===M.job){await Bot.go($('goals'));if(job===M.job){Bot.zap($('goals'));Bot.say('Moving your goal forward…');await wait(calm?150:800)}}
+ if(job===M.job)Bot.home();
+ const g=growth();
+ if(!done.length){robotSays('Okay! I’ll leave it as it is.');return}
+ Bot.mood('happy',4000);
+ robotSays(`All done! I ${done.join(', ')}.`+(picked.some(a=>a.type==='repeat')?' I’ll remind you next time, and I’ll be cheering!':'')+(impSkip?' That one was important though, so try to fit it in tomorrow.':g.cls==='up'?' You’re growing this week. Keep it up!':' Every finished task counts.'));
+});
+$('chatForm').addEventListener('submit',async e=>{e.preventDefault();const text=$('chatIn').value.trim();if(!text)return;
+ $('chatIn').value='';logMsg('me',text);$('opts').hidden=true;busy=true;
+ let p;
+ if(sample){const say=$('botSay');say.classList.add('wait');say.textContent='Thinking…';BOT?.talk(true);
+  try{p=await aiPlan(text)}catch(err){p=localPlan(text)}
+  BOT?.talk(false)}
+ else p=localPlan(text);
+ busy=false;robotSays(p.reply);Bot.mood(p.mood||'neutral',6000);showOpts(p);
+});
+
+$('checkin').addEventListener('submit',async e=>{e.preventDefault();editing=false;
+ const c={id:today(),progress:+$('cProg').value,note:$('cNote').value.trim()};
+ const doneToday=dayScore(today());
+ const fb=c.progress>=70?`${c.progress}%! That’s a strong day. Keep the momentum going tomorrow.`:c.progress>=40?`${c.progress}% is real progress. Tomorrow, start with your most important task first.`:`A ${c.progress}% day happens. Be kind to yourself, and pick one important task to finish tomorrow.`;
+ busy=true;put('checks',c);
+ const reply=await ask(SYS+`The user just did their daily check-in: ${c.progress}% progress today. Their note: "${c.note||'(none)'}". Tasks completed today: ${doneToday.map(x=>x.title).join(', ')||'none'}.\nReply in 2-4 sentences: react honestly to their progress, mention one specific open important task or deadline to focus on next, and end with encouragement.\n\n${context()}`,$('botSay'),fb);
+ busy=false;put('checks',{...c,reply});$('cNote').value=''});
+$('analyzeBtn').addEventListener('click',async()=>{const g=growth(),job=++M.job;Bot.hush();
+ await Bot.go($('aiOut'));if(job===M.job)Bot.say('Let me crunch your last two weeks…');BOT?.talk(true);
+ const fb=`${g.v}. You earned ${g.a.s} points in the last 7 days versus ${g.b.s} the week before.`+(g.missed?` ${g.missed} important task(s) are overdue, so clear those first.`:' Keep putting your important tasks first.');
+ ask(SYS+`Write a growth analysis for the user (about 120-180 words, short paragraphs, plain text). Points: very important=4, important=3, slightly=2, not important=1. Last 7 days: ${g.a.n} tasks, ${g.a.s} points. Previous 7 days: ${g.b.n} tasks, ${g.b.s} points. Average check-in: ${g.ca??'n/a'}% vs ${g.cb??'n/a'}%. Overdue important tasks: ${g.missed}. Say clearly whether they are growing, steady or slipping and why, name what's going well, what is slipping, and give one concrete focus for next week.\n\n${context()}`,$('aiOut'),fb);
+ BOT?.talk(false);if(job===M.job)Bot.say(`Here’s what I found: ${growth().v.toLowerCase()}.`,[],3500)});
+$('sampleBtn').addEventListener('click',()=>{const t=today(),gid=uid(),g2=uid();
+ put('goals',{id:gid,title:'Finish portfolio website',due:addDays(t,20)});put('goals',{id:g2,title:'Run a 5k',due:addDays(t,40)});
+ [['Write About page copy',0,addDays(t,-1),gid,'open'],['Pick a colour palette',2,addDays(t,-3),gid,'done',addDays(t,-3)],['Deploy first version',0,addDays(t,3),gid,'open'],['Morning run, 2 km',1,t,g2,'open'],['Run 1.5 km',1,addDays(t,-2),g2,'done',addDays(t,-2)],['Clean desk',3,addDays(t,-1),'','open'],['Reply to emails',2,addDays(t,1),'','open'],['Read 20 pages',2,addDays(t,-5),'','done',addDays(t,-5)],['Study for exam',0,addDays(t,-9),'','done',addDays(t,-9)],['Laundry',3,addDays(t,-8),'','done',addDays(t,-8)]]
+ .forEach(([title,prio,due,goal,status,doneOn])=>put('tasks',{id:uid(),title,prio,due,goal,status,doneOn:doneOn||'',created:t,sample:true}));
+ Bot.work($('list'),null,'I loaded some sample tasks so you can see how I work.',3000)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&M.fbOn)Bot.home()});
+
+/* ---------- 3D (Three.js) ---------- */
+const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+const PH=()=>dark()?[0xff7a1a,0x5aa0ea,0x3d8fc0,0x55667a]:[0xff7a1a,0x1f5fa8,0x4fb3e8,0xb8c4d0];
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const hasGL=(()=>{try{const c=document.createElement('canvas');return !!(window.THREE&&(c.getContext('webgl2')||c.getContext('webgl')))}catch(e){return false}})();
+const ease=dt=>1-Math.pow(.002,dt);
+function newRenderer(opts){const R=new THREE.WebGLRenderer({antialias:true,alpha:true,...opts});R.setPixelRatio(Math.min(devicePixelRatio,2));if('outputEncoding' in R)R.outputEncoding=THREE.sRGBEncoding;return R}
+
+/* 3D bar chart */
+const C3=hasGL?(()=>{try{
+ const box=$('chart3d'),tip=$('tip');
+ const R=newRenderer();box.prepend(R.domElement);
+ const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,.1,300);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x8aa4c0,.8));
+ const sun=new THREE.DirectionalLight(0xffffff,.9);sun.position.set(-6,12,10);scene.add(sun);
+ const rim=new THREE.DirectionalLight(0xffd9b8,.45);rim.position.set(8,5,-8);scene.add(rim);
+ const world=new THREE.Group();scene.add(world);
+ const floorMat=new THREE.MeshBasicMaterial({transparent:true,opacity:.9});
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(1,1),floorMat);floor.rotation.x=-Math.PI/2;floor.position.y=-.01;world.add(floor);
+ const geo=new THREE.BoxGeometry(1,1,1);geo.translate(0,.5,0);
+ const H=5,ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),v=new THREE.Vector3();
+ let cols=[],n=1,rot=0,rotT=0,tilt=.08,tiltT=.08,drag=null,hov=null,vis=true,raf=0,last=performance.now();const t0=last;
+ function build(len){
+  cols.forEach(C=>{C.segs.forEach(m=>{world.remove(m);m.material.dispose()});C.top.remove();C.bot.remove()});
+  cols=Array.from({length:len},()=>{const segs=[0,1,2,3].map(()=>{const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({roughness:.32,metalness:.08}));m.scale.set(.64,.0001,.64);m.visible=false;world.add(m);return m});
+   const top=document.createElement('div');top.className='lbl';const bot=document.createElement('div');bot.className='lbl d';box.append(top,bot);
+   return{segs,cur:[0,0,0,0],tgt:[0,0,0,0],top,bot,x:0,h:0}});
+  segsAll=cols.flatMap((C,i)=>C.segs.map(m=>(m.userData.col=i,m)));
+  n=len;floor.scale.set(n+1.4,3.2,1);
+ }
+ let segsAll=[];
+ function fit(){
+  const w=box.clientWidth||600,h=box.clientHeight||360;R.setSize(w,h,false);cam.aspect=w/h;
+  const span=n+1.6,d=Math.max(span/(2*Math.tan(cam.fov*Math.PI/360)*cam.aspect),H*2.6);
+  cam.position.set(0,H*.55+d*.32,d);cam.lookAt(0,H*.42,0);cam.updateProjectionMatrix();
+ }
+ function update(data,max){
+  if(data.length!==cols.length)build(data.length);
+  data.forEach((c,i)=>{const C=cols[i];C.x=i-(data.length-1)/2;C.data=c;C.top.textContent=c.label;C.bot.textContent=c.lab;C.bot.classList.toggle('now',!!c.now);
+   for(let k=0;k<4;k++){const s=c.segs[k];C.tgt[k]=s?s.v/Math.max(max,1)*H:0;if(s)C.segs[k].material.color.setHex(s.c);C.segs[k].material.emissive.setHex(0)}});
+  floorMat.color.setHex(dark()?0x1a3350:0xdbe7f1);
+  fit();kick();
+ }
+ function frame(now){
+  raf=0;const dt=Math.max(0,Math.min((now-last)/1000,.05));last=now;const k=ease(dt);let moving=false;
+  cols.forEach((C,i)=>{let y=0;C.segs.forEach((m,j)=>{const d=C.tgt[j]-C.cur[j];if(Math.abs(d)>.002){C.cur[j]+=d*k;moving=true}else C.cur[j]=C.tgt[j];
+    const on=C.cur[j]>.004;m.visible=on;m.scale.y=Math.max(C.cur[j],.0001);m.position.set(C.x,y,0);if(on)y+=C.cur[j]+.05;
+    m.material.emissive.setHex(hov===i?(dark()?0x333333:0x2a2a2a):0)});C.h=y});
+  const goal=rotT+(drag||calm?0:Math.sin((now-t0)/4200)*.14);
+  rot+=(goal-rot)*k;tilt+=(tiltT-tilt)*k;world.rotation.y=rot;world.rotation.x=tilt;world.updateMatrixWorld();
+  const w=box.clientWidth,h=box.clientHeight;
+  cols.forEach(C=>{v.set(C.x,C.h+.25,0).applyMatrix4(world.matrixWorld).project(cam);C.top.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-100%)`;
+   v.set(C.x,0,.75).applyMatrix4(world.matrixWorld).project(cam);C.bot.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h+6}px) translate(-50%,0)`});
+  if(hov!=null&&cols[hov]){const C=cols[hov];v.set(C.x,C.h+.6,0).applyMatrix4(world.matrixWorld).project(cam);tip.style.left=(v.x+1)/2*w+'px';tip.style.top=(1-v.y)/2*h+'px'}
+  R.render(scene,cam);
+  if(vis&&(moving||drag||!calm||Math.abs(goal-rot)>.0005||Math.abs(tiltT-tilt)>.0005))raf=requestAnimationFrame(frame);
+ }
+ function kick(){if(!raf)raf=requestAnimationFrame(t=>{last=t;frame(t)})}
+ const cv=R.domElement;
+ cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,r:rotT,t:tiltT};cv.setPointerCapture(e.pointerId);kick()});
+ cv.addEventListener('pointermove',e=>{
+  if(drag){rotT=Math.max(-1.1,Math.min(1.1,drag.r+(e.clientX-drag.x)/220));if(e.pointerType==='mouse')tiltT=Math.max(-.1,Math.min(.45,drag.t+(e.clientY-drag.y)/400));kick();return}
+  const b=cv.getBoundingClientRect();ndc.set((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height)*2+1);ray.setFromCamera(ndc,cam);
+  const hit=ray.intersectObjects(segsAll.filter(m=>m.visible))[0],i=hit?hit.object.userData.col:null;
+  if(i!==hov){hov=i;tip.hidden=i==null;if(i!=null)tip.textContent=cols[i].data.tip;kick()}});
+ const end=()=>{drag=null;kick()};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+ cv.addEventListener('pointerleave',()=>{if(!drag&&hov!=null){hov=null;tip.hidden=true;kick()}});
+ cv.addEventListener('dblclick',()=>{rotT=0;tiltT=.08;kick()});
+ const chartRO=new ResizeObserver(()=>{fit();kick()});chartRO.observe(box);
+ const chartIO=new IntersectionObserver(e=>{vis=e[0].isIntersecting;if(vis)kick()});chartIO.observe(box);
+ return{update};
+}catch(e){console.warn('3D chart off',e);return null}})():null;
+
+/* header: a floating orb for every open task */
+const BG=hasGL?(()=>{try{
+ const cv=$('bg3d'),R=newRenderer({canvas:cv});
+ const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,100);cam.position.set(0,0,14);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x6688aa,.9));
+ const key=new THREE.DirectionalLight(0xffffff,.9);key.position.set(-5,8,10);scene.add(key);
+ const warm=new THREE.PointLight(0xffb070,.8,40);warm.position.set(6,-3,6);scene.add(warm);
+ const N=260,pos=new Float32Array(N*3);for(let i=0;i<N;i++){pos[i*3]=(Math.random()-.5)*44;pos[i*3+1]=(Math.random()-.5)*16;pos[i*3+2]=-Math.random()*12}
+ const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ const pm=new THREE.PointsMaterial({size:.08,color:0xffffff,transparent:true,opacity:.75,depthWrite:false});
+ const dust=new THREE.Points(pg,pm);scene.add(dust);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(3.4,.03,12,160),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35}));ring.rotation.x=1.15;scene.add(ring);
+ const ring2=ring.clone();ring2.scale.setScalar(1.45);ring2.rotation.x=1.3;ring2.material=ring.material.clone();ring2.material.opacity=.18;scene.add(ring2);
+ const sphere=new THREE.SphereGeometry(1,48,32),orbs=new Map(),group=new THREE.Group();scene.add(group);
+ const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
+ let halfW=8,wide=true,vis=true,raf=0,last=performance.now(),mx=0,my=0,px=0,py=0;
+ function size(){const w=cv.clientWidth||800,h=cv.clientHeight||400;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();halfW=14*Math.tan(20*Math.PI/180)*cam.aspect;wide=w>860;
+  const cx=w>860?halfW*.08:0;ring.position.x=ring2.position.x=cx}
+ function sync(list){
+  const pal=PH(),ids=new Set(list.map(t=>t.id));
+  list.forEach(t=>{let o=orbs.get(t.id);
+   if(!o){const h=hash(t.id),r=k=>((h>>>(k*5))%1000)/1000;
+    const m=new THREE.Mesh(sphere,new THREE.MeshStandardMaterial({roughness:.22,metalness:.15,transparent:true,opacity:.95}));
+    o={m,s:0,u:r(0)*2-1,y:(r(1)*2-1)*3.2,z:-4-r(2)*6,sp:.4+r(3)*.6,ph:r(4)*6.28,die:false};m.scale.setScalar(.0001);group.add(m);orbs.set(t.id,o)}
+   o.die=false;o.r=[.6,.46,.36,.26][t.prio];o.m.material.color.setHex(pal[t.prio])});
+  orbs.forEach((o,id)=>{if(!ids.has(id))o.die=true});
+  pm.color.setHex(dark()?0x9fc6ff:0xffffff);
+  kick();
+ }
+ function frame(now){
+  raf=0;const dt=Math.max(0,Math.min((now-last)/1000,.05));last=now;const k=ease(dt),t=now/1000;
+  px+=(mx-px)*k;py+=(my-py)*k;group.rotation.y=px*.12;group.rotation.x=-py*.06;dust.rotation.y=t*.01+px*.05;
+  ring.rotation.z=t*.08;ring2.rotation.z=-t*.05;
+  orbs.forEach((o,id)=>{const tg=o.die?0:o.r;o.s+=(tg-o.s)*k*.9;
+   if(o.die&&o.s<.01){group.remove(o.m);o.m.material.dispose();orbs.delete(id);return}
+   const b=calm?0:Math.sin(t*o.sp+o.ph);
+   o.m.position.set((wide?-halfW*.9+(o.u+1)/2*halfW*1.05:o.u*halfW*.92)+(calm?0:Math.cos(t*o.sp*.6+o.ph)*.35),o.y+b*.35,o.z);o.m.scale.setScalar(Math.max(o.s*(1+b*.03),.0001))});
+  R.render(scene,cam);
+  if(vis&&!calm)raf=requestAnimationFrame(frame);else if(vis&&[...orbs.values()].some(o=>Math.abs((o.die?0:o.r)-o.s)>.005))raf=requestAnimationFrame(frame);
+ }
+ function kick(){if(!raf)raf=requestAnimationFrame(t=>{last=t;frame(t)})}
+ addEventListener('pointermove',e=>{mx=e.clientX/innerWidth*2-1;my=e.clientY/innerHeight*2-1;if(calm)kick()},{passive:true});
+ const bgRO=new ResizeObserver(()=>{size();kick()});bgRO.observe(cv);
+ const bgIO=new IntersectionObserver(e=>{vis=e[0].isIntersecting;if(vis)kick()});bgIO.observe(cv);
+ size();return{sync};
+}catch(e){console.warn('3D header off',e);return null}})():null;
+/* Pip, the robot assistant */
+const BOT=hasGL?(()=>{try{
+ const box=$('botfly'),R=newRenderer();box.replaceChildren(R.domElement);
+ const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,.1,60);cam.position.set(0,.3,7.6);cam.lookAt(0,.08,0);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x7f93b8,.85));
+ const key=new THREE.DirectionalLight(0xffffff,.85);key.position.set(-3,5,6);scene.add(key);
+ const rimC=new THREE.DirectionalLight(0x7fd8ff,.75);rimC.position.set(4,2,-5);scene.add(rimC);
+ const rimW=new THREE.DirectionalLight(0xffb27a,.5);rimW.position.set(-4,-1,-4);scene.add(rimW);
+ const Mt=(c,o)=>new THREE.MeshStandardMaterial({color:c,roughness:.26,metalness:.12,...o});
+ const shell=Mt(0xf3f7fc),orange=Mt(0xff7a1a,{roughness:.34}),face=Mt(0x0b1828,{roughness:.1,metalness:.45}),joint=Mt(0x33445e,{roughness:.5});
+ const glow=new THREE.MeshBasicMaterial({color:0x7fe3ff}),white=new THREE.MeshBasicMaterial({color:0xffffff}),pink=new THREE.MeshBasicMaterial({color:0xff9eb5,transparent:true,opacity:.85});
+ const bulb=Mt(0xff7a1a,{emissive:0xff7a1a,emissiveIntensity:.6}),flameMat=new THREE.MeshBasicMaterial({color:0xffa040,transparent:true,opacity:.85});
+ const Sp=(r,m,sx=1,sy=1,sz=1)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,48,32),m);o.scale.set(sx,sy,sz);return o};
+ const root=new THREE.Group(),bot=new THREE.Group();scene.add(root);root.add(bot);
+ const body=Sp(.6,shell,1,1.02,.88);body.position.y=-.62;bot.add(body);
+ const belt=new THREE.Mesh(new THREE.TorusGeometry(.555,.035,12,64),orange);belt.rotation.x=Math.PI/2;belt.scale.set(1,.88,1);belt.position.y=-.86;bot.add(belt);
+ const chest=new THREE.Mesh(new THREE.CircleGeometry(.19,40),face);chest.position.set(0,-.5,.535);bot.add(chest);
+ const hs=new THREE.Shape();hs.moveTo(0,-.08);hs.bezierCurveTo(-.03,-.06,-.11,-.02,-.11,.035);hs.bezierCurveTo(-.11,.09,-.04,.1,0,.05);hs.bezierCurveTo(.04,.1,.11,.09,.11,.035);hs.bezierCurveTo(.11,-.02,.03,-.06,0,-.08);
+ const heart=new THREE.Mesh(new THREE.ShapeGeometry(hs,16),new THREE.MeshBasicMaterial({color:0xff5d7a}));heart.position.set(0,-.5,.545);bot.add(heart);
+ const arm=sd=>{const g=new THREE.Group();g.position.set(sd*.56,-.4,0);const a=Sp(.13,shell,1,2,1);a.position.y=-.2;const h=Sp(.115,orange);h.position.y=-.45;g.add(a,h);g.rotation.z=sd*.35;bot.add(g);return g};
+ const armL=arm(-1),armR=arm(1);
+ const fg=new THREE.ConeGeometry(.08,.38,16);fg.rotateX(Math.PI);fg.translate(0,-.19,0);
+ const leg=sd=>{const g=new THREE.Group();g.position.set(sd*.24,-1.08,0);const l=new THREE.Mesh(new THREE.CylinderGeometry(.075,.07,.32,16),joint);l.position.y=-.16;const f=Sp(.13,orange,1,.55,1.35);f.position.set(0,-.36,.05);const fl=new THREE.Mesh(fg,flameMat);fl.position.y=-.42;fl.visible=false;g.add(l,f,fl);g.userData.fl=fl;bot.add(g);return g};
+ const legL=leg(-1),legR=leg(1);
+ const head=new THREE.Group();head.position.y=.42;bot.add(head);
+ head.add(Sp(.8,shell,1.15,.9,.95));
+ const visor=Sp(.62,face,1.22,.72,.5);visor.position.z=.42;head.add(visor);
+ const eyes=[-.25,.25].map(x=>{const g=new THREE.Group();g.position.set(x,.04,.715);const hl=Sp(.028,white);hl.position.set(.035,.05,.04);g.add(Sp(.1,glow,1,1.35,.4),hl);head.add(g);return g});
+ const joy=[-.25,.25].map(x=>{const a=new THREE.Mesh(new THREE.TorusGeometry(.085,.026,8,24,Math.PI),glow);a.position.set(x,0,.72);a.visible=false;head.add(a);return a});
+ const brows=[-1,1].map(sd=>{const b=new THREE.Mesh(new THREE.BoxGeometry(.17,.032,.02),glow);b.position.set(sd*.25,.21,.7);b.rotation.z=-sd*.32;b.visible=false;head.add(b);return b});
+ const smile=new THREE.Mesh(new THREE.TorusGeometry(.1,.022,8,24,Math.PI),glow);smile.rotation.z=Math.PI;smile.position.set(0,-.13,.72);head.add(smile);
+ [-.46,.46].forEach(x=>{const c=new THREE.Mesh(new THREE.CircleGeometry(.07,24),pink);c.position.set(x,-.12,.7);head.add(c)});
+ [-1,1].forEach(sd=>{const e=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.16,32),orange);e.rotation.z=Math.PI/2;e.position.x=sd*.93;head.add(e);const r=new THREE.Mesh(new THREE.TorusGeometry(.1,.018,8,32),glow);r.rotation.y=Math.PI/2;r.position.x=sd*1.015;head.add(r)});
+ const stick=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.34,12),joint);stick.position.y=.86;head.add(stick);
+ const ball=Sp(.1,bulb);ball.position.y=1.08;head.add(ball);
+ const shadow=new THREE.Mesh(new THREE.CircleGeometry(.62,40),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.16}));shadow.rotation.x=-Math.PI/2;shadow.position.y=-1.62;root.add(shadow);
+ const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+ let mvx=0,mvy=0,flying=false,mood='neutral',moodUntil=0,vis=true,raf=0,mx=0,my=0,lx=0,ly=0,talk=false,blinkAt=performance.now()+2500,wave=0,phase=0,flyK=0,last=performance.now();
+ function size(){const w=box.clientWidth||250,h=box.clientHeight||300;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();kick()}
+ function frame(now){
+  raf=0;const t=now/1000,dt=Math.max(0,Math.min((now-last)/1000,.05));last=now;const k=ease(dt);
+  if(mood!=='neutral'&&now>moodUntil)mood='neutral';
+  const sp=Math.hypot(mvx,mvy);flyK+=((flying?1:0)-flyK)*k;
+  const walk=flying?0:cl(sp/200,0,1);if(walk>.02)phase+=dt*(5+sp/45);
+  const happy=mood==='happy',sad=mood==='concerned',b=calm?0:Math.sin(t*1.7),hop=happy&&!calm&&sp<20?Math.abs(Math.sin(t*5))*.12:0;
+  bot.position.y=b*.09*(1-walk)*(1-flyK)+Math.abs(Math.sin(phase))*.12*walk+flyK*(.15+Math.sin(t*3)*.06)+hop;
+  const sw=Math.sin(phase)*.75*walk;
+  legL.rotation.x=sw+flyK*.35;legR.rotation.x=-sw+flyK*.35;
+  [legL,legR].forEach(g=>{const f=g.userData.fl;f.visible=flyK>.3;f.scale.set(1,(.6+flyK*.7)*(1+Math.sin(t*45+g.position.x*9)*.2),1)});
+  armL.rotation.x=-sw*.8;armR.rotation.x=sw*.8;
+  root.rotation.y+=((sp>30?cl(mvx/350,-1,1)*.85:0)-root.rotation.y)*k*.8;
+  bot.rotation.z+=(cl(-mvx/(flying?1500:4000),-.35,.35)-bot.rotation.z)*k;
+  bot.rotation.x+=(cl(flying?mvy/2600:walk*.1,-.3,.3)-bot.rotation.x)*k;
+  lx+=(mx-lx)*k;ly+=(my-ly)*k;const think=mood==='thinking'||talk;
+  head.rotation.y+=((sp>30?0:think?.25:lx*.45)-head.rotation.y)*k;
+  head.rotation.x+=((sp>30?.05:think?-.15:ly*.22)-head.rotation.x)*k;
+  head.rotation.z=(calm?0:Math.sin(t*.9)*.06)+(sad?.12:0);
+  eyes.forEach(e=>e.visible=!happy);joy.forEach(j=>j.visible=happy);brows.forEach(x=>x.visible=sad);
+  if(!happy&&now>blinkAt){const p=(now-blinkAt)/140;eyes.forEach(e=>e.scale.y=Math.abs(1-Math.min(p,2)));if(p>=2){eyes.forEach(e=>e.scale.y=1);blinkAt=now+2500+Math.random()*3000}}
+  if(sad)eyes.forEach(e=>e.scale.y=Math.min(e.scale.y,.8));
+  smile.rotation.z=sad?0:Math.PI;smile.position.y=sad?-.2:-.13;
+  smile.scale.set(happy?1.35:1,(talk?1+Math.abs(Math.sin(t*14))*.8:1)*(happy?1.3:1),1);
+  ball.material.emissiveIntensity=talk?.6+Math.abs(Math.sin(t*8))*.9:.45+Math.sin(t*2)*.2;
+  heart.scale.setScalar(1+Math.pow(Math.max(0,Math.sin(t*(happy?9:5))),8)*.25);
+  wave=Math.max(0,wave-dt);const up=flyK*.9;
+  armR.rotation.z=.35+up+(wave>0?-1.9+Math.sin(t*14)*.35:0)*Math.min(wave,1);
+  armL.rotation.z=-.35-up-(calm?0:b*.06);
+  shadow.material.opacity=(.16-b*.03)*(1-flyK*.7);shadow.scale.setScalar(1-b*.1-flyK*.3);
+  R.render(scene,cam);
+  if(vis&&(!calm||talk||wave>0||sp>5||flyK>.01||mood!=='neutral'||Math.abs(mx-lx)>.002))raf=requestAnimationFrame(frame);
+ }
+ function kick(){if(!raf)raf=requestAnimationFrame(t=>{last=t;frame(t)})}
+ addEventListener('pointermove',e=>{const r=box.getBoundingClientRect();mx=cl((e.clientX-(r.left+r.width/2))/400,-1,1);my=cl((e.clientY-(r.top+r.height*.3))/400,-1,1);if(calm)kick()},{passive:true});
+ const robotRO=new ResizeObserver(size);robotRO.observe(box);
+ setTimeout(()=>{wave=1.8;kick()},900);
+ return{talk(on){talk=on;kick()},wave(){wave=1.6;kick()},motion(x,y,f){mvx=x;mvy=y;flying=f;if(Math.hypot(x,y)>5||f)kick()},mood(m,ms=5000){mood=m;moodUntil=performance.now()+ms;kick()}};
+}catch(e){console.warn('3D robot off',e);return null}})():null;
+/* ---------- Pip walks and flies around the page and does the work ---------- */
+const fly=$('botfly'),fbub=$('flyBubble'),fbSay=$('fbSay'),fbActs=$('fbActs');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const M={x:innerWidth+40,y:-320,vx:0,vy:0,mode:'home',settled:false,find:null,spot:null,arrive:null,job:0,last:performance.now(),fbOn:false,hideT:0,side:'',flying:true};
+const bw=()=>fly.offsetWidth||330,bh=()=>fly.offsetHeight||390;let stageOn=true;
+const elOf=f=>typeof f==='function'?f():f;
+function homeSpot(){const r=$('robot').getBoundingClientRect();if(r.width&&r.bottom>80&&r.top<innerHeight-80)return{x:r.left+(r.width-bw())/2,y:r.bottom-bh(),dock:true};return{x:innerWidth-bw()-6,y:innerHeight-bh()-6,dock:false}}
+function nearSpot(el){const r=el.getBoundingClientRect(),w=bw(),h=bh();let x=r.right+4;if(x+w>innerWidth-4)x=r.left-w-4;if(x<4)x=clamp(r.right-w*.85,4,innerWidth-w-4);return{x,y:clamp(r.top+r.height/2-h*.55,4,innerHeight-h-4)}}
+function goal(){
+ if(M.mode==='home')return homeSpot();
+ if(M.mode==='spot'){const w=bw(),h=bh();return{x:clamp(M.spot.x-scrollX-w/2,-w*.15,innerWidth-w*.85),y:clamp(M.spot.y-scrollY-h*.94,-h*.1,innerHeight-h*.95)}}
+ const el=elOf(M.find);return el&&el.isConnected?nearSpot(el):{x:M.x,y:M.y};
+}
+function arrived(){if(M.mode!=='away')M.settled=true;if(M.arrive){const f=M.arrive;M.arrive=null;f()}}
+function placeBubble(){
+ const w=fbub.offsetWidth,h=fbub.offsetHeight,W=bw(),H=bh();let x=M.x+W*.82,y=M.y+H*.06,side='r';
+ if(x+w>innerWidth-8){x=M.x+W*.18-w;side='l'}
+ if(x<8){side='';x=clamp(M.x+W/2-w/2,8,innerWidth-w-8);y=M.y-h+H*.05<8?M.y+H-8:M.y-h+H*.05}
+ y=clamp(y,8,innerHeight-h-8);
+ if(side!==M.side){M.side=side;fbub.className='fbub '+side}
+ fbub.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+}
+function step(now){
+ const dt=Math.max(0,Math.min((now-M.last)/1000,.05));M.last=now;const t=goal(),dx=t.x-M.x,dy=t.y-M.y,d=Math.hypot(dx,dy);
+ if((M.mode!=='away'&&M.settled)||calm){M.x=t.x;M.y=t.y;M.vx=M.vy=0;M.flying=false;arrived()}
+ else{
+  if(d>650)M.flying=true;else if(d<60)M.flying=false;
+  const want=Math.min(M.flying?1150:330,d*(M.flying?3:5)),a=Math.min(1,dt*(M.flying?3.5:8));
+  M.vx+=((d?dx/d:0)*want-M.vx)*a;M.vy+=((d?dy/d:0)*want-M.vy)*a;M.x+=M.vx*dt;M.y+=M.vy*dt;
+  if(d<3&&Math.hypot(M.vx,M.vy)<40){M.x=t.x;M.y=t.y;M.vx=M.vy=0;M.flying=false;arrived()}
+ }
+ if(!isFinite(M.x+M.y+M.vx+M.vy)){M.x=t.x;M.y=t.y;M.vx=M.vy=0}
+ fly.style.transform=`translate(${M.x.toFixed(1)}px,${M.y.toFixed(1)}px)`;
+ const on=M.mode==='home'&&t.dock&&d<40;if(on!==stageOn){stageOn=on;$('bubble').style.opacity=on?1:0}
+ if(M.fbOn)placeBubble();
+ BOT?.motion(M.vx,M.vy,M.flying);
+ requestAnimationFrame(step);
+}
+requestAnimationFrame(step);
+const Bot={
+ async go(find,scroll=true){
+  M.mode='away';M.settled=false;M.find=find;const el=elOf(find);
+  if(el&&scroll){const r=el.getBoundingClientRect();if(r.top<60||r.bottom>innerHeight-30){el.scrollIntoView({block:'center',behavior:calm?'auto':'smooth'});await wait(calm?30:500)}}
+  if(M.arrive)M.arrive();await new Promise(r=>{M.arrive=r;setTimeout(r,3000)});
+ },
+ home(){M.mode=M.spot?'spot':'home';M.find=null;M.settled=false;Bot.hush()},
+ dock(){M.job++;M.spot=null;Bot.home()},
+ walkTo(px,py){M.job++;M.spot={x:px,y:py};M.mode='spot';M.find=null;M.settled=false;if(!fbActs.children.length)Bot.hush()},
+ say(text,buttons=[],ms=0){
+  clearTimeout(M.hideT);
+  M.fbOn=true;fbub.hidden=false;fbSay.classList.remove('wait');fbSay.textContent=text;
+  fbActs.innerHTML=buttons.map((b,i)=>`<button type="button" data-i="${i}" class="${b.pri?'pri':''}">${esc(b.label)}</button>`).join('');fbActs.hidden=!buttons.length;
+  fbActs.onclick=e=>{const i=e.target.closest('button')?.dataset.i;if(i!=null)buttons[i].run?.()};
+  const inn=fbub.firstElementChild;inn.classList.remove('in');void inn.offsetWidth;inn.classList.add('in');placeBubble();BOT?.wave();
+  if(ms)M.hideT=setTimeout(()=>Bot.home(),ms);
+ },
+ hush(){clearTimeout(M.hideT);M.fbOn=false;fbub.hidden=true;fbActs.onclick=null;fbActs.innerHTML=''},
+ zap(find){const el=elOf(find);if(!el)return;el.classList.remove('zap');void el.offsetWidth;el.classList.add('zap')},
+ mood(m,ms){BOT?.mood(m,ms)},
+ async work(find,fn,msg,ms=2000){
+  const job=++M.job;Bot.hush();await Bot.go(find);
+  if(job!==M.job){fn?.();return}
+  Bot.zap(find);BOT?.wave();if(fn){await wait(calm?60:320);fn()}
+  if(msg){Bot.mood('happy',2500);Bot.say(msg,[],ms)}else Bot.home();
+ }
+};
+const rowEl=id=>document.querySelector(`#list [data-id="${CSS.escape(id)}"]`);
+const rowOr=(id,el)=>()=>rowEl(id)||el;
+/* click anywhere: Pip walks there */
+document.addEventListener('click',e=>{
+ if(e.button!==0)return;const el=e.target;
+ if(el.closest('#robot')){if(M.mode==='home'&&!M.spot){BOT?.wave();Bot.mood('happy',2000)}else Bot.dock();return}
+ if(el.closest('button,a,input,select,textarea,label,summary,.fbub,#chart3d,.opt,[contenteditable]'))return;
+ if(String(getSelection?.()||''))return;
+ Bot.walkTo(e.pageX,e.pageY);
+ const r=document.createElement('div');r.className='ripple';r.style.left=e.clientX+'px';r.style.top=e.clientY+'px';document.body.append(r);setTimeout(()=>r.remove(),700);
+ if(Math.random()<.25&&!M.fbOn)setTimeout(()=>{if(M.mode==='spot'&&!M.fbOn)Bot.say(pick(['Here?','On my way!','Wheee!','Coming!','Ooh, I like this spot.']),[],1500)},250);
+});
+/* wander around and point things out when you're idle */
+let lastAct=performance.now();for(const ev of['pointerdown','keydown','wheel'])addEventListener(ev,()=>{lastAct=performance.now()},{passive:true});
+const ROAM=[
+ ['#list .task',el=>{const x=S.tasks[el.dataset.id];if(!x)return'';return x.status==='done'?`You finished “${x.title}”. Nice!`:x.due&&x.due<today()?`“${x.title}” is overdue. Want to tackle it now?`:x.due===today()?`“${x.title}” is due today.`:x.prio===0?`“${x.title}” is very important. I’m keeping it on your radar.`:`Just checking on “${x.title}”.`}],
+ ['#rems .rem',()=>'I’m keeping an eye on this one for you.'],
+ ['#chart3d:not([hidden]),#chart:not([hidden])',()=>{const g=growth();return`${g.a.n} task${g.a.n===1?'':'s'} done in the last 7 days. ${g.cls==='up'?'Look at you go!':'Let’s grow these bars together.'}`}],
+ ['#verdict',()=>growth().v+'.'],
+ ['#goals .goal',()=>'Every task you finish moves this goal forward.'],
+ ['.fig',()=>{const n=openT().filter(x=>x.prio<2).length;return n?`${n} important task${n>1?'s':''} still open. One at a time!`:'No important tasks waiting. Great job!'}]];
+setInterval(async()=>{
+ if(calm||document.hidden||M.mode==='away'||M.fbOn||plan||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))return;
+ if(performance.now()-lastAct<9000||Math.random()<.4)return;
+ const vis=ROAM.flatMap(([sel,f])=>[...document.querySelectorAll(sel)].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.top>40&&r.bottom<innerHeight-40}).map(el=>[el,f]));
+ if(!vis.length)return;const[el,f]=vis[Math.floor(Math.random()*vis.length)],msg=f(el);if(!msg)return;
+ const job=++M.job;await Bot.go(el,false);if(job!==M.job||M.mode==='home')return;Bot.say(msg,[],4000);
+},7000);
+
+/* speech bubble pops up when the robot says something new */
+let popAt=0;const sayMO=new MutationObserver(()=>{const say=$('botSay'),thinking=say.classList.contains('wait');if(thinking)BOT?.talk(true);
+ if(performance.now()-popAt>1500){popAt=performance.now();const b=$('bubble');b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');if(!thinking)BOT?.wave()}});
+sayMO.observe($('botSay'),{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['class']});
+const themeMO=new MutationObserver(()=>render());themeMO.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>render());
+
+/* ---------- boot ---------- */
+render();
+(async()=>{
+ const tm=setTimeout(()=>{if(!store){local.load();render();$('store').textContent='Saved in this browser only.'}},10000);
+ try{
+  const [db,user]=await Promise.all([window.claude?.use('db'),window.claude?.use('user')]);
+  const id=db&&user?await user.id():null;
+  if(db&&id){
+   store=db;base='data/users/'+id+'/lists/';clearTimeout(tm);
+   $('store').textContent='Your tasks are saved privately to your account.';
+   for(const k of['tasks','goals','checks'])db.collection(base+k).onSnapshot(s=>{const o={};s.docs.forEach(d=>{const v=d.data();o[v.id||d.id]={...v,id:v.id||d.id}});S[k]=o;render()},e=>err(e));
+  }else{clearTimeout(tm);local.load();render();$('store').textContent='Saved in this browser only.'}
+ }catch(e){clearTimeout(tm);local.load();render();$('store').textContent='Saved in this browser only.'}
+ try{const s=await window.claude?.use('sample');if(s)sample=s}catch(e){}
+})();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#ftitle,#fprio,#fdue,#frep,#gtitle,#gdue,#cProg,#cNote,#chatIn').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
