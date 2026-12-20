@@ -24,4 +24,18 @@ https://vanshika02006.github.io/my-assistant/
 
 ## Gemini AI
 
-No API key is stored in this repo. To give Pip a Gemini brain, open **Pip's brain** under the chat box, paste your Gemini API key (get one at https://aistudio.google.com/apikey) and press Save. The key is kept only in that browser's localStorage and is sent only to Google's Gemini API. Without a key, Pip uses built-in offline replies. Every visitor uses their own key and their own data.
+No API key is stored in this repo. Pip can get a Gemini key two ways:
+
+**1. Server key on Vercel (recommended for your own deployment).** The `api/gemini.js` function reads the key from an environment variable, so it never reaches the browser. In Vercel → Project → Settings → Environment Variables add:
+
+| Name | Required | Value |
+|---|---|---|
+| `GEMINI_API_KEY` | yes | your key from https://aistudio.google.com/apikey |
+| `GEMINI_MODEL` | no | model name, default `gemini-flash-latest` |
+| `PIP_ACCESS_CODE` | no | a code visitors must enter in **Pip's brain** before the server key works, so strangers can't use your quota |
+
+Or with the CLI: `vercel env add GEMINI_API_KEY production`. Then redeploy. For local testing with `vercel dev`, copy `.env.example` to `.env.local`.
+
+**2. Your own key in the browser.** Open **Pip's brain** under the chat box and paste a key. It's kept only in that browser's localStorage and sent only to Google. This also works on static hosts like GitHub Pages, and overrides the server key.
+
+Without either, Pip uses built-in offline replies.
