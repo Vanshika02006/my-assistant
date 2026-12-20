@@ -155,6 +155,11 @@ footer{padding:28px 0 40px}
 .opt input{width:20px;height:20px;min-height:0;accent-color:var(--acc);flex:none}
 .opt small{color:var(--mute)}
 .opts .row{margin-top:8px}
+.aiset{margin:0 0 14px;font-size:14px}
+.aiset summary{cursor:pointer;color:var(--mute);min-height:32px;display:flex;align-items:center;gap:6px}
+.aiset summary b{color:var(--ink);font-weight:600}
+.aiset .grid{display:grid;gap:8px;margin-top:8px}
+.aiset input{width:100%}
 @keyframes bob{50%{transform:translateY(-7px)}}
 @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 @media(max-width:520px){.meet{grid-template-columns:170px minmax(0,1fr);gap:6px}.robot{height:215px}.bubble{font-size:15px;padding:12px 14px}}
@@ -185,6 +190,17 @@ footer{padding:28px 0 40px}
     <button class="pri" type="submit">Send</button>
    </form>
    <p class="note" style="margin:6px 0 14px">Talk to Pip like a friend: “went to the gym today”, “skipped reading”, “I’m so tired”, “what’s due?”. Click anywhere on the page and Pip walks there; click Pip’s pad to bring Pip home.</p>
+   <details class="aiset" id="aiset">
+    <summary>Pip’s brain: <b id="aiState">offline replies</b></summary>
+    <form class="grid" id="gemForm" autocomplete="off">
+     <label for="gemKey" class="note">Gemini API key. It’s saved only in this browser and sent only to Google. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get a free key</a></label>
+     <input id="gemKey" type="password" placeholder="Paste your Gemini API key" spellcheck="false">
+     <label for="gemModel" class="note">Model</label>
+     <input id="gemModel" placeholder="gemini-flash-latest" spellcheck="false">
+     <div class="row"><button class="pri" type="submit">Save</button><button type="button" id="gemOff">Remove key</button></div>
+     <p class="note" id="gemMsg" aria-live="polite"></p>
+    </form>
+   </details>
    <form id="checkin">
     <label for="cProg">Today's progress</label>
     <div class="range"><input type="range" id="cProg" min="0" max="100" step="5" value="50"><output id="cOut">50%</output></div>
@@ -312,7 +328,7 @@ const nice=s=>parse(s).toLocaleDateString(undefined,{weekday:'short',day:'numeri
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 const S={tasks:{},goals:{},checks:{},filter:'open',metric:'tasks',range:'day'};
-let store=null,sample=null;
+let store=null,sample=null,claudeSample=null;
 
 /* ---------- storage: db (private per person) with a browser fallback ---------- */
 const local={
@@ -461,6 +477,42 @@ function context(){
  const line=x=>`- ${x.title} [${P[x.prio].n}]${x.due?' due '+x.due:''}${x.status!=='open'?' ('+x.status+(x.doneOn?' '+x.doneOn:'')+')':''}`;
  return`Today is ${t}.\nOpen tasks:\n${o.map(line).join('\n')||'none'}\nRecently done or skipped:\n${tasks().filter(x=>x.status!=='open').slice(-15).map(line).join('\n')||'none'}\nGoals: ${Object.values(S.goals).map(g=>g.title+(g.due?' by '+g.due:'')).join('; ')||'none'}\nRecent check-ins: ${Object.values(S.checks).sort((a,b)=>a.id<b.id?-1:1).slice(-7).map(c=>c.id+' '+c.progress+'%'+(c.note?' "'+c.note+'"':'')).join('; ')||'none'}`;
 }
+/* Gemini: the key lives only in this browser's localStorage, never in the page source. */
+const GEM={get key(){try{return localStorage.getItem('pip.gemini.key')||''}catch(e){return''}},
+ get model(){try{return localStorage.getItem('pip.gemini.model')||'gemini-flash-latest'}catch(e){return'gemini-flash-latest'}}};
+function gemUrl(m,stream){return`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:${stream?'streamGenerateContent?alt=sse':'generateContent'}`}
+async function gemCall(prompt,{json=false,onText}={}){
+ const key=GEM.key;if(!key)throw new Error('No Gemini key');
+ const body={contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:json?{responseMimeType:'application/json',temperature:.7}:{temperature:.8}};
+ const stream=!json&&!!onText;
+ const r=await fetch(gemUrl(GEM.model,stream),{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
+ if(!r.ok){let m=r.status+'';try{m=(await r.json()).error?.message||m}catch(e){}throw new Error(m)}
+ const pick=d=>(d.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+ if(!stream)return pick(await r.json());
+ const rd=r.body.getReader(),dec=new TextDecoder();let buf='',text='';
+ for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
+  let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
+   if(line.startsWith('data:')){try{text+=pick(JSON.parse(line.slice(5)));onText({text})}catch(e){}}}}
+ return text;
+}
+const gemini=Object.assign(async(prompt,o={})=>({text:await gemCall(prompt,{onText:o.onText})}),
+ {json:async prompt=>{const t=await gemCall(prompt,{json:true});return JSON.parse(t.replace(/^```(json)?|```$/g,'').trim())}});
+function pickBrain(){
+ sample=GEM.key?gemini:claudeSample;
+ const st=$('aiState');if(st)st.textContent=GEM.key?'Gemini ('+GEM.model+')':claudeSample?'Claude':'offline replies';
+}
+$('gemForm').addEventListener('submit',async e=>{e.preventDefault();
+ const k=$('gemKey').value.trim(),m=$('gemModel').value.trim(),msg=$('gemMsg');
+ try{if(k)localStorage.setItem('pip.gemini.key',k);if(m)localStorage.setItem('pip.gemini.model',m);else localStorage.removeItem('pip.gemini.model')}catch(err){msg.textContent='This browser blocked saving.';return}
+ $('gemKey').value='';pickBrain();
+ if(!GEM.key){msg.textContent='Paste a key first.';return}
+ msg.textContent='Checking the key…';
+ try{await gemCall('Reply with just: ok');msg.textContent='Connected! Pip now thinks with Gemini.';Bot.mood('happy',3000);robotSays('Ooh, I feel smarter already! Talk to me.')}
+ catch(err){msg.textContent='Gemini said: '+err.message+'. Check the key or model name.'}
+});
+$('gemOff').addEventListener('click',()=>{try{localStorage.removeItem('pip.gemini.key')}catch(e){}$('gemMsg').textContent='Key removed from this browser.';pickBrain()});
+try{$('gemModel').value=localStorage.getItem('pip.gemini.model')||''}catch(e){}
+
 async function ask(prompt,el,fallback){
  if(!sample){el.textContent=fallback;return fallback}
  el.classList.add('wait');el.textContent='Thinking…';
@@ -1028,7 +1080,8 @@ render();
    for(const k of['tasks','goals','checks'])db.collection(base+k).onSnapshot(s=>{const o={};s.docs.forEach(d=>{const v=d.data();o[v.id||d.id]={...v,id:v.id||d.id}});S[k]=o;render()},e=>err(e));
   }else{clearTimeout(tm);local.load();render();$('store').textContent='Saved in this browser only.'}
  }catch(e){clearTimeout(tm);local.load();render();$('store').textContent='Saved in this browser only.'}
- try{const s=await window.claude?.use('sample');if(s)sample=s}catch(e){}
+ try{const s=await window.claude?.use('sample');if(s)claudeSample=s}catch(e){}
+ pickBrain();
 })();
 }
 </script>

@@ -16,4 +16,12 @@ It's a single HTML file. Serve the folder and open it in a browser:
 python3 -m http.server 8765
 ```
 
-Then visit http://127.0.0.1:8765/. Data is saved in your browser's localStorage. Locally Pip uses built-in replies; inside Claude it uses AI.
+Then visit http://127.0.0.1:8765/. Data is saved in your browser's localStorage.
+
+## Live site
+
+https://vanshika02006.github.io/my-assistant/
+
+## Gemini AI
+
+No API key is stored in this repo. To give Pip a Gemini brain, open **Pip's brain** under the chat box, paste your Gemini API key (get one at https://aistudio.google.com/apikey) and press Save. The key is kept only in that browser's localStorage and is sent only to Google's Gemini API. Without a key, Pip uses built-in offline replies. Every visitor uses their own key and their own data.
